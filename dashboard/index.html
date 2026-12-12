@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QNX Microgrid Shield · Substation SCADA</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --surface-2: #212121;
+    --border: rgba(255,255,255,0.10);
+    --text: #efefef;
+    --text-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --series: #338ced;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --serious: #f18a59;
+    --critical: #dc3c3d;
+    --dead: #4a4a4a;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.4 var(--sans); }
+  header {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+  .brand { display: flex; flex-direction: column; }
+  .brand h1 { margin: 0; font-size: 17px; letter-spacing: .08em; font-weight: 700; }
+  .brand span { color: var(--text-2); font-size: 12px; }
+  .spacer { flex: 1; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--surface-2); font-size: 12px; font-weight: 600;
+    letter-spacing: .04em;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-2); }
+  .badge.live .dot { background: var(--good); box-shadow: 0 0 0 3px rgba(10,172,35,.25); }
+  .badge.demo .dot { background: var(--warning); }
+  .badge.offline .dot { background: var(--critical); }
+  .meta { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .err { color: var(--serious); font-size: 12px; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  main { padding: 16px 20px 28px; display: grid; gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+  .card h2 { margin: 0; padding: 12px 14px 0; font-size: 12px; letter-spacing: .08em; color: var(--text-2); font-weight: 600; text-transform: uppercase; }
+
+  /* Protection banner + KPI row */
+  .top { display: grid; grid-template-columns: minmax(330px, 1.7fr) repeat(5, minmax(140px, 1fr)); gap: 12px; }
+  .banner { padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
+  .banner .icon { width: 44px; height: 44px; flex: none; }
+  .banner .state { font-size: 18px; white-space: nowrap; font-weight: 700; letter-spacing: .03em; }
+  .banner .sub { color: var(--text-2); font-size: 12px; }
+  .banner.normal { box-shadow: inset 4px 0 0 var(--good); }
+  .banner.warning { box-shadow: inset 4px 0 0 var(--warning); }
+  .banner.tripped { box-shadow: inset 4px 0 0 var(--critical); }
+  .banner.stale { box-shadow: inset 4px 0 0 var(--text-2); }
+  .kpi { padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .kpi .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--text-2); }
+  .kpi .value { font-size: 26px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+  .kpi .value small { font-size: 13px; font-weight: 600; color: var(--text-2); margin-left: 3px; }
+  .kpi .hint { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi.hero .value { font-size: 34px; }
+
+  .body { display: grid; grid-template-columns: minmax(360px, 0.9fr) 1.6fr; gap: 16px; align-items: start; }
+  .left { display: grid; gap: 16px; }
+  .charts { display: grid; gap: 12px; }
+
+  /* One-line diagram */
+  .sld svg { display: block; width: 100%; height: auto; }
+  .sld text { font-family: var(--sans); }
+  .wire { stroke-width: 4; fill: none; transition: stroke .2s; }
+  .wire.live { stroke: var(--series); }
+  .wire.dead { stroke: var(--dead); stroke-dasharray: 6 6; }
+  .brk rect { stroke-width: 3; transition: fill .2s, stroke .2s; }
+  .brk.closed rect { fill: var(--good); stroke: var(--good); }
+  .brk.open rect { fill: rgba(220,60,61,.12); stroke: var(--critical); animation: blink 1s ease-in-out infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: .35; } }
+  .brk-label { font-size: 11px; font-weight: 700; fill: var(--text); letter-spacing: .05em; }
+  .node-label { font-size: 12px; font-weight: 600; fill: var(--text); }
+  .node-sub { font-size: 11px; fill: var(--text-2); }
+  .load { fill: var(--surface-2); stroke: var(--border); stroke-width: 1.5; }
+
+  /* Charts */
+  .chart { position: relative; padding: 10px 12px 8px; }
+  .chart header { all: unset; display: flex; align-items: baseline; gap: 10px; padding: 0 2px 6px; }
+  .chart .title { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); font-weight: 600; }
+  .chart .now { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .chart .legend { margin-left: auto; display: flex; gap: 14px; font-size: 11px; color: var(--text-2); }
+  .chart .legend i { display: inline-block; width: 16px; height: 0; border-top: 2px dashed; vertical-align: middle; margin-right: 5px; }
+  canvas { display: block; width: 100%; height: 150px; cursor: crosshair; }
+  .tip {
+    position: absolute; pointer-events: none; padding: 6px 8px; border-radius: 6px; font-size: 12px;
+    background: #0b0b0b; border: 1px solid var(--border); color: var(--text); white-space: nowrap;
+    font-variant-numeric: tabular-nums; display: none; z-index: 5;
+  }
+
+  /* Event log */
+  .log { list-style: none; margin: 0; padding: 8px 14px 14px; max-height: 260px; overflow: auto; font-size: 12.5px; }
+  .log li { display: grid; grid-template-columns: 86px 74px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--grid); }
+  .log li:last-child { border-bottom: 0; }
+  .log time { color: var(--text-2); font-family: var(--mono); font-size: 11.5px; }
+  .sev { font-weight: 700; font-size: 11px; letter-spacing: .05em; display: inline-flex; align-items: center; gap: 5px; }
+  .sev::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+  .sev.info { color: var(--text-2); }
+  .sev.good { color: var(--good); }
+  .sev.warning { color: var(--warning); }
+  .sev.critical { color: var(--critical); }
+  .log .msg { color: var(--text); }
+
+  /* Controls */
+  .controls { padding: 10px 14px 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    font: 600 12px var(--sans); color: var(--text); background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 10px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: rgba(255,255,255,.3); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+  .controls .note { color: var(--text-2); font-size: 12px; width: 100%; }
+  code { font-family: var(--mono); font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+
+  details { padding: 0 14px 12px; }
+  details summary { cursor: pointer; color: var(--text-2); font-size: 12px; padding: 10px 0 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--grid); }
+  th { color: var(--text-2); font-weight: 600; }
+
+  .sim-flag {
+    display: none; margin: 0 20px; padding: 8px 12px; border-radius: 8px; font-size: 12.5px;
+    border: 1px solid rgba(251,179,21,.45); background: rgba(251,179,21,.08); color: var(--text);
+  }
+  .sim-flag b { color: var(--warning); }
+
+  @media (max-width: 1280px) { .top { grid-template-columns: repeat(3, 1fr); } .banner { grid-column: 1 / -1; } }
+  @media (max-width: 980px) { .body { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .brk.open rect { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>QNX MICROGRID SHIELD</h1>
+    <span>PCC islanding &amp; load-shedding relay · QNX OS 8.0 · x86_64</span>
+  </div>
+  <div class="spacer"></div>
+  <span class="err" id="err" title=""></span>
+  <span class="meta" id="age">—</span>
+  <span class="badge offline" id="src"><span class="dot"></span><span id="srcText">CONNECTING</span></span>
+</header>
+
+<div class="sim-flag" id="simFlag">
+  <b>SIMULATED DATA.</b> The QNX target is not reachable, so this page is showing the built-in demo model.
+  Latency figures here are simulated; real <code>ClockCycles()</code> measurements appear once the QEMU target is up.
+</div>
+
+<main>
+  <section class="top">
+    <div class="card banner stale" id="banner" role="status" aria-live="polite">
+      <svg class="icon" viewBox="0 0 44 44" aria-hidden="true" id="bannerIcon"></svg>
+      <div>
+        <div class="state" id="bannerState">WAITING FOR RELAY</div>
+        <div class="sub" id="bannerSub">No telemetry yet</div>
+      </div>
+    </div>
+    <div class="card kpi hero">
+      <span class="label">Last trip latency</span>
+      <span class="value" id="kTrip">—<small>µs</small></span>
+      <span class="hint" id="kTripHint">sample → breaker, ClockCycles()</span>
+    </div>
+    <div class="card kpi">
+      <span class="label">Trips</span>
+      <span class="value" id="kTrips">0</span>
+      <span class="hint" id="kCause">no trips yet</span>
+    </div>
+    <div class="card kpi">
+      <span class="label">IPC latency avg / max</span>
+      <span class="value" id="kIpc">—<small>µs</small></span>
+      <span class="hint">sample → MsgReply ready</span>
+    </div>
+    <div class="card kpi">
+      <span class="label">CPU contention</span>
+      <span class="value" id="kHogs">OFF</span>
+      <span class="hint" id="kHogsHint">0 hog threads</span>
+    </div>
+    <div class="card kpi">
+      <span class="label">Relay</span>
+      <span class="value" id="kRelay">FIFO 30</span>
+      <span class="hint" id="kFrames">0 frames</span>
+    </div>
+  </section>
+
+  <section class="body">
+    <div class="left">
+      <div class="card sld">
+        <h2>Single-line diagram</h2>
+        <svg viewBox="0 0 520 380" role="img" aria-labelledby="sldDesc">
+          <desc id="sldDesc">Utility grid feeds the main bus through the PCC breaker. The bus feeds the hospital critical load, the EV charger bank, and the PV plus battery island source.</desc>
+          <!-- utility source -->
+          <circle cx="260" cy="34" r="20" fill="var(--surface-2)" stroke="var(--text-2)" stroke-width="2"/>
+          <path d="M248 34 q6 -9 12 0 t12 0" fill="none" stroke="var(--text)" stroke-width="2"/>
+          <text x="292" y="30" class="node-label">UTILITY GRID</text>
+          <text x="292" y="45" class="node-sub" id="gridSub">400 V · 50 Hz</text>
+          <!-- utility -> PCC -->
+          <path id="wUtility" class="wire live" d="M260 54 V 84"/>
+          <g id="bPcc" class="brk closed"><rect x="246" y="84" width="28" height="28" rx="3"/></g>
+          <text x="284" y="96" class="brk-label">PCC</text>
+          <text x="284" y="110" class="node-sub" id="lPcc">CLOSED</text>
+          <path id="wPcc" class="wire live" d="M260 112 V 160"/>
+          <!-- main bus -->
+          <path id="wBus" class="wire live" d="M70 160 H 450" style="stroke-width:7"/>
+          <text x="70" y="150" class="node-sub">MAIN 400 V BUS</text>
+          <!-- feeders -->
+          <path id="wHosp1" class="wire live" d="M110 160 V 205"/>
+          <g id="bHosp" class="brk closed"><rect x="96" y="205" width="28" height="28" rx="3"/></g>
+          <text x="132" y="223" class="node-sub" id="lHosp">CLOSED</text>
+          <path id="wHosp2" class="wire live" d="M110 233 V 270"/>
+          <rect class="load" x="40" y="270" width="140" height="62" rx="6"/>
+          <text x="110" y="294" class="node-label" text-anchor="middle">HOSPITAL</text>
+          <text x="110" y="311" class="node-sub" text-anchor="middle">critical load</text>
+          <text x="110" y="325" class="node-sub" text-anchor="middle" id="sHosp">ENERGIZED</text>
+
+          <path id="wEv1" class="wire live" d="M260 160 V 205"/>
+          <g id="bEv" class="brk closed"><rect x="246" y="205" width="28" height="28" rx="3"/></g>
+          <text x="282" y="223" class="node-sub" id="lEv">CLOSED</text>
+          <path id="wEv2" class="wire live" d="M260 233 V 270"/>
+          <rect class="load" x="190" y="270" width="140" height="62" rx="6"/>
+          <text x="260" y="294" class="node-label" text-anchor="middle">EV CHARGERS</text>
+          <text x="260" y="311" class="node-sub" text-anchor="middle">non-critical</text>
+          <text x="260" y="325" class="node-sub" text-anchor="middle" id="sEv">ENERGIZED</text>
+
+          <path id="wPv" class="wire live" d="M410 160 V 270"/>
+          <rect class="load" x="340" y="270" width="140" height="62" rx="6"/>
+          <text x="410" y="294" class="node-label" text-anchor="middle">PV + BESS</text>
+          <text x="410" y="311" class="node-sub" text-anchor="middle">island source</text>
+          <text x="410" y="325" class="node-sub" text-anchor="middle" id="sPv">GRID-FOLLOWING</text>
+          <text x="260" y="365" class="node-sub" text-anchor="middle" id="sldFoot">Solid blue = energised · dashed grey = de-energised · flashing red = breaker open</text>
+        </svg>
+      </div>
+
+      <div class="card">
+        <h2>Event log</h2>
+        <ul class="log" id="log" aria-live="polite"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Fault injection</h2>
+        <div class="controls" id="controls">
+          <button data-a="1">1 · Normal</button>
+          <button data-a="2">2 · Solar sag</button>
+          <button data-a="3">3 · Blackout</button>
+          <button data-a="4">4 · CPU hogs</button>
+          <button data-a="5">5 · Reset PCC</button>
+          <button data-a="auto">Auto cycle</button>
+          <span class="note" id="ctlNote"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="charts">
+      <div class="card chart" data-key="f">
+        <header><span class="title">Frequency</span><span class="now" id="nowF">—</span>
+          <span class="legend"><span><i style="color:var(--warning)"></i>alarm</span><span><i style="color:var(--critical)"></i>trip</span></span></header>
+        <canvas id="cF" aria-label="Frequency, last 10 seconds"></canvas>
+        <div class="tip"></div>
+      </div>
+      <div class="card chart" data-key="v">
+        <header><span class="title">Voltage</span><span class="now" id="nowV">—</span>
+          <span class="legend"><span><i style="color:var(--warning)"></i>alarm</span><span><i style="color:var(--critical)"></i>trip</span></span></header>
+        <canvas id="cV" aria-label="Voltage, last 10 seconds"></canvas>
+        <div class="tip"></div>
+      </div>
+      <div class="card chart" data-key="r">
+        <header><span class="title">RoCoF</span><span class="now" id="nowR">—</span>
+          <span class="legend"><span><i style="color:var(--critical)"></i>trip ±1.50</span></span></header>
+        <canvas id="cR" aria-label="Rate of change of frequency, last 10 seconds"></canvas>
+        <div class="tip"></div>
+      </div>
+      <div class="card">
+        <details id="tableBox">
+          <summary>Data table · last 20 samples</summary>
+          <table>
+            <thead><tr><th>t (s)</th><th>Frequency (Hz)</th><th>Voltage (V)</th><th>RoCoF (Hz/s)</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const WINDOW_MS = 10000;
+
+  // ---- chart definitions (fixed scales so thresholds never move) -------
+  const charts = {
+    f: { canvas: $("cF"), now: $("nowF"), unit: "Hz", dp: 3, idx: 1, min: 48.0, max: 50.6,
+         ticks: [48.0, 48.5, 49.0, 49.5, 50.0, 50.5],
+         lines: [{ v: 49.80, c: "--warning", t: "ALARM 49.80" }, { v: 49.20, c: "--critical", t: "TRIP 49.20" }] },
+    v: { canvas: $("cV"), now: $("nowV"), unit: "V", dp: 1, idx: 2, min: 170, max: 250,
+         ticks: [170, 190, 210, 230, 250],
+         lines: [{ v: 218, c: "--warning", t: "ALARM 218" }, { v: 205, c: "--critical", t: "TRIP 205" }] },
+    r: { canvas: $("cR"), now: $("nowR"), unit: "Hz/s", dp: 2, idx: 3, min: -3, max: 3,
+         ticks: [-3, -1.5, 0, 1.5, 3],
+         lines: [{ v: 1.5, c: "--critical", t: "+1.50" }, { v: -1.5, c: "--critical", t: "TRIP −1.50" }] },
+  };
+  for (const ch of Object.values(charts)) {
+    ch.tip = ch.canvas.parentElement.querySelector(".tip");
+    ch.hoverX = null;
+    ch.canvas.addEventListener("mousemove", (e) => { ch.hoverX = e.offsetX; draw(ch); });
+    ch.canvas.addEventListener("mouseleave", () => { ch.hoverX = null; ch.tip.style.display = "none"; draw(ch); });
+  }
+
+  // ---- state -------------------------------------------------------------
+  let buf = [];             // [t_ms, f, v, rocof]
+  let lastT = -Infinity;
+  let prev = null;
+  let prevSource = null;
+  let inflight = false;
+
+  const CAUSE = { UNDERFREQ: "UF", UNDERVOLT: "UV", ROCOF: "RoCoF" };
+  const causes = (d) => (d.last_trip_cause || []).map((c) => CAUSE[c] || c).join(" + ");
+  const fmt = (x, dp) => (x === null || x === undefined || Number.isNaN(x)) ? "—" : Number(x).toFixed(dp);
+
+  // ---- event log ---------------------------------------------------------
+  function logEvent(sev, msg) {
+    const li = document.createElement("li");
+    const now = new Date();
+    const ts = now.toTimeString().slice(0, 8) + "." + String(now.getMilliseconds()).padStart(3, "0");
+    const label = { info: "INFO", good: "OK", warning: "ALARM", critical: "TRIP" }[sev] || "INFO";
+    li.innerHTML = `<time>${ts}</time><span class="sev ${sev}">${label}</span><span class="msg"></span>`;
+    li.querySelector(".msg").textContent = msg;
+    const ul = $("log");
+    ul.prepend(li);
+    while (ul.children.length > 60) ul.lastChild.remove();
+  }
+
+  function detectEvents(d, source) {
+    if (source !== prevSource) {
+      const names = { STREAM: "Live data: SSH stream (grid_resmgr -w)", CAT: "Live data: ssh cat /dev/microgrid",
+                      DEMO: "Simulated demo data (target unreachable)", OFFLINE: "No data source" };
+      logEvent(source === "DEMO" || source === "OFFLINE" ? "warning" : "good", names[source] || source);
+      prevSource = source;
+      prev = null;
+    }
+    if (!d) return;
+    if (prev) {
+      if (d.trip_count > prev.trip_count) {
+        logEvent("critical", `Trip #${d.trip_count} (${causes(d)}) in ${fmt(d.last_trip_us, 2)} µs: PCC OPEN, EV bank SHED, hospital ENERGIZED`);
+      } else if (d.pcc_breaker === "CLOSED" && prev.pcc_breaker !== "CLOSED") {
+        logEvent("good", "Sync-check passed: PCC re-closed, EV bank restored");
+      }
+      if (d.protection === "WARNING" && prev.protection === "NORMAL") {
+        logEvent("warning", `Alarm band: ${fmt(d.frequency_hz, 3)} Hz / ${fmt(d.voltage_v, 1)} V (no trip)`);
+      }
+      if (d.cpu_hogs !== prev.cpu_hogs) {
+        logEvent("info", d.cpu_hogs ? `${d.cpu_hogs} CPU-hog threads started (SCHED_OTHER)` : "CPU-hog threads stopped");
+      }
+      if (d.comms_loss && !prev.comms_loss) logEvent("warning", "Relay watchdog: telemetry lost > 100 ms");
+      if (!d.comms_loss && prev.comms_loss) logEvent("good", "Telemetry restored");
+    }
+    prev = d;
+  }
+
+  // ---- data merge --------------------------------------------------------
+  function merge(d) {
+    if (!d || !Array.isArray(d.hist)) return;
+    const h = d.hist;
+    if (h.length && h[h.length - 1][0] < lastT - 1000) { buf = []; lastT = -Infinity; }  // relay restarted
+    for (const s of h) if (s[0] > lastT) { buf.push(s); lastT = s[0]; }
+    const cutoff = lastT - WINDOW_MS - 500;
+    let i = 0;
+    while (i < buf.length && buf[i][0] < cutoff) i++;
+    if (i) buf = buf.slice(i);
+  }
+
+  // ---- canvas chart ------------------------------------------------------
+  function draw(ch) {
+    const cv = ch.canvas, dpr = window.devicePixelRatio || 1;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+
+    const L = 44, R = 92, T = 8, B = 20;
+    const pw = W - L - R, ph = H - T - B;
+    const tEnd = buf.length ? buf[buf.length - 1][0] : 0, tStart = tEnd - WINDOW_MS;
+    const x = (t) => L + ((t - tStart) / WINDOW_MS) * pw;
+    const y = (v) => T + (1 - (Math.min(ch.max, Math.max(ch.min, v)) - ch.min) / (ch.max - ch.min)) * ph;
+
+    // grid + y ticks
+    g.font = "11px system-ui, sans-serif";
+    g.textBaseline = "middle";
+    for (const tv of ch.ticks) {
+      g.strokeStyle = css("--grid"); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(L, Math.round(y(tv)) + 0.5); g.lineTo(L + pw, Math.round(y(tv)) + 0.5); g.stroke();
+      g.fillStyle = css("--text-2"); g.textAlign = "right";
+      g.fillText(String(tv), L - 6, y(tv));
+    }
+    // x ticks (seconds relative to newest sample)
+    g.textAlign = "center"; g.textBaseline = "top";
+    for (let s = -10; s <= 0; s += 2) {
+      const xx = L + ((s * 1000 + WINDOW_MS) / WINDOW_MS) * pw;
+      g.fillStyle = css("--text-2");
+      g.textAlign = s === -10 ? "left" : s === 0 ? "right" : "center";
+      g.fillText(s === 0 ? "now" : `${s}s`, xx, T + ph + 5);
+    }
+    g.strokeStyle = css("--axis"); g.beginPath(); g.moveTo(L, T + ph + 0.5); g.lineTo(L + pw, T + ph + 0.5); g.stroke();
+
+    // thresholds (colored mark, text in secondary ink)
+    g.textBaseline = "middle";
+    for (const ln of ch.lines) {
+      const yy = Math.round(y(ln.v)) + 0.5;
+      g.strokeStyle = css(ln.c); g.lineWidth = 1.5; g.setLineDash([6, 4]);
+      g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke(); g.setLineDash([]);
+      g.fillStyle = css("--text-2"); g.textAlign = "left";
+      g.fillText(ln.t, L + pw + 8, yy);
+    }
+
+    if (buf.length < 2) return;
+
+    // series
+    g.save();
+    g.beginPath(); g.rect(L, T - 2, pw, ph + 4); g.clip();
+    g.strokeStyle = css("--series"); g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round";
+    g.beginPath();
+    let started = false;
+    for (const s of buf) {
+      if (s[0] < tStart) continue;
+      const px = x(s[0]), py = y(s[ch.idx]);
+      if (!started) { g.moveTo(px, py); started = true; } else g.lineTo(px, py);
+    }
+    g.stroke();
+    g.restore();
+
+    // latest point marker with surface ring
+    const last = buf[buf.length - 1];
+    g.fillStyle = css("--surface"); g.beginPath(); g.arc(x(last[0]), y(last[ch.idx]), 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = css("--series"); g.beginPath(); g.arc(x(last[0]), y(last[ch.idx]), 4, 0, Math.PI * 2); g.fill();
+
+    // hover crosshair + tooltip
+    if (ch.hoverX !== null && ch.hoverX >= L && ch.hoverX <= L + pw) {
+      const tHover = tStart + ((ch.hoverX - L) / pw) * WINDOW_MS;
+      let best = buf[0], bd = Infinity;
+      for (const s of buf) { const dd = Math.abs(s[0] - tHover); if (dd < bd) { bd = dd; best = s; } }
+      const hx = x(best[0]), hy = y(best[ch.idx]);
+      g.strokeStyle = css("--text-2"); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(Math.round(hx) + 0.5, T); g.lineTo(Math.round(hx) + 0.5, T + ph); g.stroke();
+      g.fillStyle = css("--surface"); g.beginPath(); g.arc(hx, hy, 6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = css("--series"); g.beginPath(); g.arc(hx, hy, 4, 0, Math.PI * 2); g.fill();
+      ch.tip.style.display = "block";
+      ch.tip.textContent = `${((best[0] - tEnd) / 1000).toFixed(2)} s   ${fmt(best[ch.idx], ch.dp)} ${ch.unit}`;
+      const tipX = Math.min(hx + 14, W - ch.tip.offsetWidth - 4);
+      ch.tip.style.left = `${tipX + 12}px`;
+      ch.tip.style.top = `${hy + 26}px`;
+    } else {
+      ch.tip.style.display = "none";
+    }
+  }
+
+  // ---- static widgets ----------------------------------------------------
+  const ICONS = {
+    normal:  `<circle cx="22" cy="22" r="19" fill="var(--good)"/><path d="M13 22.5 l6 6 l12 -13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    warning: `<path d="M22 4 L41 38 H3 Z" fill="var(--warning)"/><rect x="20" y="15" width="4" height="12" rx="2" fill="#0b0b0b"/><circle cx="22" cy="32" r="2.4" fill="#0b0b0b"/>`,
+    tripped: `<path d="M14 3 H30 L41 14 V30 L30 41 H14 L3 30 V14 Z" fill="var(--critical)"/><rect x="11" y="19.5" width="22" height="5" rx="2" fill="#fff"/>`,
+    stale:   `<circle cx="22" cy="22" r="19" fill="none" stroke="var(--text-2)" stroke-width="3"/><path d="M22 12 V23 L29 27" stroke="var(--text-2)" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+  };
+
+  function setWire(id, live) { const el = $(id); el.classList.toggle("live", live); el.classList.toggle("dead", !live); }
+  function setBreaker(id, labelId, closed) {
+    const el = $(id); el.classList.toggle("closed", closed); el.classList.toggle("open", !closed);
+    $(labelId).textContent = closed ? "CLOSED" : "OPEN";
+  }
+
+  function render(view) {
+    const d = view.data, src = view.source;
+    // header badge
+    const badge = $("src");
+    badge.className = "badge " + (src === "STREAM" || src === "CAT" ? "live" : src === "DEMO" ? "demo" : "offline");
+    $("srcText").textContent = { STREAM: "LIVE · SSH STREAM", CAT: "LIVE · SSH CAT", DEMO: "SIMULATED DEMO", OFFLINE: "OFFLINE" }[src] || src;
+    $("simFlag").style.display = view.simulated ? "block" : "none";
+    $("err").textContent = view.error || ""; $("err").title = view.error || "";
+    $("ctlNote").innerHTML = view.simulated
+      ? "Demo mode: these buttons drive the simulated grid."
+      : "Live mode: inject faults on the target with <code>./fault_sim</code> (menu 1–7) or <code>./fault_sim --stream</code>.";
+    for (const b of document.querySelectorAll("#controls button")) b.disabled = !view.simulated;
+
+    detectEvents(d, src);
+    if (!d) return;
+    merge(d);
+
+    const stale = !d.relay_online || d.age_ms > 1500;
+    $("age").textContent = stale ? "relay data stale" : `relay age ${Math.round(d.age_ms)} ms · seq ${d.seq}`;
+
+    // banner
+    let cls = "stale", state = "WAITING FOR RELAY", sub = "start protection_relay on the target";
+    if (!stale) {
+      if (d.protection === "TRIPPED") { cls = "tripped"; state = "ISLANDED · PCC OPEN"; sub = `Hospital on PV + BESS · EV bank shed · ${causes(d)}`; }
+      else if (d.protection === "WARNING") { cls = "warning"; state = "ALARM · GRID DEGRADED"; sub = `${fmt(d.frequency_hz, 2)} Hz / ${fmt(d.voltage_v, 1)} V · inside alarm band, no trip`; }
+      else { cls = "normal"; state = "GRID-CONNECTED · NORMAL"; sub = `Sync-check ${d.sync_ok ? "OK" : "settling"} · scenario ${d.scenario}`; }
+      if (d.comms_loss) { sub = "Relay watchdog: telemetry lost · breaker state held"; }
+    }
+    const banner = $("banner"); banner.className = "card banner " + cls;
+    $("bannerIcon").innerHTML = ICONS[cls];
+    $("bannerState").textContent = state; $("bannerSub").textContent = sub;
+
+    // KPIs
+    $("kTrip").innerHTML = d.trip_count ? `${fmt(d.last_trip_us, 2)}<small>µs</small>` : `—<small>µs</small>`;
+    $("kTripHint").textContent = d.trip_count ? `decision path ${fmt(d.last_decision_us, 2)} µs` : "sample → breaker, ClockCycles()";
+    $("kTrips").textContent = d.trip_count;
+    $("kCause").textContent = d.trip_count ? `cause: ${causes(d)}` : "no trips yet";
+    $("kIpc").innerHTML = `${fmt(d.ipc_lat_avg_us, 1)} / ${fmt(d.ipc_lat_max_us, 1)}<small>µs</small>`;
+    $("kHogs").textContent = d.cpu_hogs ? "100% LOAD" : "IDLE";
+    $("kHogsHint").textContent = d.cpu_hogs ? `${d.cpu_hogs} × SCHED_OTHER threads` : "no hog threads";
+    $("kRelay").textContent = `FIFO ${d.relay_priority || 30}`;
+    $("kFrames").textContent = `${Number(d.frames_rx || 0).toLocaleString()} frames received`;
+
+    // single-line diagram
+    const pccClosed = d.pcc_breaker === "CLOSED";
+    const gridUp = d.scenario !== "UTILITY_BLACKOUT";
+    setWire("wUtility", gridUp);
+    $("gridSub").textContent = gridUp ? `${fmt(d.voltage_v, 0)} V · ${fmt(d.frequency_hz, 2)} Hz` : "LOST";
+    setBreaker("bPcc", "lPcc", pccClosed);
+    setWire("wPcc", true);                    // bus side: fed by PV + BESS when islanded
+    setWire("wBus", true);
+    const hosp = d.critical_load === "ENERGIZED", ev = d.ev_load === "ENERGIZED";
+    setBreaker("bHosp", "lHosp", hosp); setWire("wHosp1", true); setWire("wHosp2", hosp);
+    $("sHosp").textContent = hosp ? "ENERGIZED" : "DE-ENERGIZED";
+    setBreaker("bEv", "lEv", ev); setWire("wEv1", true); setWire("wEv2", ev);
+    $("sEv").textContent = ev ? "ENERGIZED" : "SHED";
+    setWire("wPv", true);
+    $("sPv").textContent = pccClosed ? "GRID-FOLLOWING" : "GRID-FORMING";
+
+    // live readings + charts
+    charts.f.now.textContent = `${fmt(d.frequency_hz, 3)} Hz`;
+    charts.v.now.textContent = `${fmt(d.voltage_v, 1)} V`;
+    charts.r.now.textContent = `${fmt(d.rocof_hz_s, 2)} Hz/s`;
+    for (const ch of Object.values(charts)) draw(ch);
+
+    if ($("tableBox").open) {
+      const rows = buf.slice(-20).reverse().map((s) =>
+        `<tr><td>${((s[0] - lastT) / 1000).toFixed(2)}</td><td>${fmt(s[1], 3)}</td><td>${fmt(s[2], 2)}</td><td>${fmt(s[3], 3)}</td></tr>`);
+      $("tbody").innerHTML = rows.join("");
+    }
+  }
+
+  async function poll() {
+    if (inflight) return;
+    inflight = true;
+    try {
+      const r = await fetch("/api/state", { cache: "no-store" });
+      render(await r.json());
+    } catch (e) {
+      render({ source: "OFFLINE", simulated: false, error: "dashboard server not reachable", data: null });
+    } finally {
+      inflight = false;
+    }
+  }
+
+  for (const b of document.querySelectorAll("#controls button")) {
+    b.addEventListener("click", () => fetch(`/api/demo/${b.dataset.a}`, { method: "POST" }).then(poll));
+  }
+  window.addEventListener("resize", () => Object.values(charts).forEach(draw));
+  logEvent("info", "SCADA HMI started");
+  poll();
+  setInterval(poll, 200);
+})();
+</script>
+</body>
+</html>

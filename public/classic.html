@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QNX Microgrid Shield · Classic SCADA Console</title>
+<meta name="description" content="Interactive SCADA and real-time protection control center for a QNX OS 8.0 microgrid islanding relay (SCHED_FIFO 30, /dev/microgrid resource manager, ClockCycles latency).">
+<meta name="theme-color" content="#07090c">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/css/app.css">
+<script type="module" src="/assets/js/main.js"></script>
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7L16 2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m17.5 8-6 9h4.5l-1.5 7 6-9H16l1.5-7Z" fill="currentColor"/></svg>
+    <div>
+      <h1>QNX MICROGRID SHIELD</h1>
+      <p>Real-time protection control center · QNX OS 8.0 · x86_64</p>
+    </div>
+  </div>
+  <div class="top-status" id="top-status" aria-live="polite">
+    <span class="dot"></span><span id="top-status-text">Connecting…</span>
+  </div>
+  <div class="spacer"></div>
+  <a class="btn tiny" href="/" title="Back to the 3D digital twin">3D digital twin</a>
+  <span class="clock mono" id="clock">--:--:--</span>
+  <div class="src-wrap">
+    <button class="src-badge" id="src-badge" aria-haspopup="dialog" aria-expanded="false" aria-controls="src-pop">
+      <span class="dot"></span><span id="src-text">DETECTING SOURCE</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    </button>
+    <div class="popover" id="src-pop" role="dialog" aria-label="Data source" hidden>
+      <h3>Data source</h3>
+      <fieldset class="radio-group">
+        <label><input type="radio" name="src" value="auto"> <span><b>Auto</b> Use the live QNX target when the bridge answers, otherwise the simulator</span></label>
+        <label><input type="radio" name="src" value="live"> <span><b>LIVE QNX QEMU (SSH)</b> Only the local bridge (<code>dashboard/server.py</code>)</span></label>
+        <label><input type="radio" name="src" value="sim"> <span><b>INTERACTIVE SIMULATOR</b> Browser model of the relay, no target needed</span></label>
+      </fieldset>
+      <label class="field"><span>Bridge URL</span>
+        <input id="bridge-url" type="url" placeholder="same origin, or https://your-tunnel.example" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Bridge token <small>(only for tunnels / cross-origin)</small></span>
+        <input id="bridge-token" type="password" placeholder="printed by server.py" autocomplete="off"></label>
+      <div class="row">
+        <button class="btn primary" id="bridge-save">Save &amp; connect</button>
+        <span class="muted" id="bridge-status"></span>
+      </div>
+      <p class="help">From Vercel, start the bridge with
+        <code>python dashboard\server.py --allow-origin https://&lt;app&gt;.vercel.app</code>
+        and use <code>http://127.0.0.1:8080</code>, or a Cloudflare/ngrok tunnel URL (add <code>--allow-host &lt;tunnel-host&gt;</code>).
+        Your browser may ask permission to reach the local network.</p>
+    </div>
+  </div>
+</header>
+
+<div class="sim-strip" id="sim-strip" hidden>
+  <b>INTERACTIVE SIMULATOR.</b> Everything below is a browser-side model of the QNX relay. It runs the same protection logic frame by frame at 1 kHz.
+  Latency figures come from a statistical model, not from <code>ClockCycles()</code>. <button class="linkish" id="sim-strip-src">Connect a live target</button>
+</div>
+
+<main class="layout">
+  <!-- Protection banner + KPIs ------------------------------------------------>
+  <section class="kpis" aria-label="Key indicators">
+    <div class="panel banner stale" id="banner" role="status" aria-live="polite">
+      <svg class="banner-icon" id="banner-icon" viewBox="0 0 44 44" aria-hidden="true"></svg>
+      <div>
+        <div class="banner-state" id="banner-state">WAITING FOR DATA</div>
+        <div class="banner-sub" id="banner-sub">—</div>
+      </div>
+    </div>
+    <div class="panel kpi hero">
+      <span class="label">Last trip latency</span>
+      <span class="value mono" id="k-trip">—</span>
+      <span class="hint" id="k-trip-hint">sample → breaker command, ClockCycles()</span>
+      <span class="pill neutral" id="k-trip-budget">no trip yet</span>
+    </div>
+    <div class="panel kpi">
+      <span class="label">Determinism (per frame)</span>
+      <span class="value mono" id="k-det">—</span>
+      <span class="hint" id="k-det-hint">p99.9 / max, sample → reply</span>
+    </div>
+    <div class="panel kpi">
+      <span class="label">Trips · Re-closes · Lockouts</span>
+      <span class="value mono" id="k-ops">0 · 0 · 0</span>
+      <span class="hint" id="k-ops-hint">last cause: —</span>
+    </div>
+    <div class="panel kpi">
+      <span class="label">CPU contention</span>
+      <span class="value mono" id="k-cpu">—</span>
+      <span class="hint" id="k-cpu-hint">—</span>
+    </div>
+    <div class="panel kpi">
+      <span class="label">Relay scheduling</span>
+      <span class="value mono" id="k-sched">FIFO 30</span>
+      <span class="hint" id="k-sched-hint">—</span>
+    </div>
+  </section>
+
+  <!-- Main column: SLD + charts ------------------------------------------------>
+  <section class="col-main">
+    <div class="panel sld-panel">
+      <header class="panel-head">
+        <h2>Single-line diagram</h2>
+        <span class="muted small">Click any breaker or node to inspect</span>
+      </header>
+      <svg class="sld" id="sld" viewBox="0 0 640 392" role="group" aria-label="Single-line diagram of the hospital microgrid">
+        <defs>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <!-- particle tracks (invisible) -->
+        <path id="p-util" class="track" d="M320 62 V102"/>
+        <path id="p-pcc-bus" class="track" d="M320 134 V180"/>
+        <path id="p-bus-hosp" class="track" d="M320 180 H130"/>
+        <path id="p-hosp" class="track" d="M130 180 V300"/>
+        <path id="p-ev" class="track" d="M320 180 V300"/>
+        <path id="p-der-bus" class="track" d="M510 180 H320"/>
+        <path id="p-der" class="track" d="M510 300 V180"/>
+
+        <!-- wires -->
+        <path id="w-util" class="wire live" d="M320 62 V102"/>
+        <path id="w-pcc-bus" class="wire live" d="M320 134 V180"/>
+        <path id="w-hosp-top" class="wire live" d="M130 180 V222"/>
+        <path id="w-hosp-bot" class="wire live" d="M130 254 V300"/>
+        <path id="w-ev-top" class="wire live" d="M320 180 V222"/>
+        <path id="w-ev-bot" class="wire live" d="M320 254 V300"/>
+        <path id="w-der" class="wire live" d="M510 180 V300"/>
+        <g data-node="bus" tabindex="0" role="button" aria-label="Main bus">
+          <path id="w-bus" class="wire bus live" d="M60 180 H580"/>
+          <path class="hit" d="M60 180 H580"/>
+        </g>
+        <text x="60" y="168" class="t-sub">MAIN 400 V BUS</text>
+        <text x="580" y="168" class="t-sub" text-anchor="end" id="sld-bus-sub">—</text>
+
+        <g id="particles" filter="url(#glow)"></g>
+
+        <!-- utility -->
+        <g data-node="utility" tabindex="0" role="button" aria-label="Utility grid">
+          <circle cx="320" cy="40" r="22" class="source"/>
+          <path d="M306 40 q7 -11 14 0 t14 0" class="sine"/>
+          <text x="352" y="35" class="t-label">UTILITY GRID</text>
+          <text x="352" y="51" class="t-sub" id="sld-util-sub">—</text>
+        </g>
+        <!-- PCC breaker -->
+        <g id="brk-pcc" class="brk closed" data-node="pcc" tabindex="0" role="button" aria-label="PCC breaker">
+          <rect x="304" y="102" width="32" height="32" rx="5"/>
+          <path class="blade" d="M311 127 L329 109"/>
+        </g>
+        <text x="346" y="114" class="t-label">52-PCC</text>
+        <text x="346" y="130" class="t-sub" id="sld-pcc-state">CLOSED</text>
+        <text x="294" y="122" class="t-sub" text-anchor="end" id="sld-pcc-kw">—</text>
+
+        <!-- hospital feeder -->
+        <g id="brk-hosp" class="brk closed" data-node="cb_hosp" tabindex="0" role="button" aria-label="Hospital feeder breaker">
+          <rect x="114" y="222" width="32" height="32" rx="5"/><path class="blade" d="M121 247 L139 229"/>
+        </g>
+        <text x="154" y="243" class="t-sub">52-H</text>
+        <g data-node="hospital" tabindex="0" role="button" aria-label="Hospital critical load">
+          <rect x="56" y="300" width="148" height="78" rx="10" class="node"/>
+          <text x="130" y="322" class="t-label" text-anchor="middle">HOSPITAL</text>
+          <text x="130" y="338" class="t-sub" text-anchor="middle">critical load · tier 1</text>
+          <text x="130" y="356" class="t-val" text-anchor="middle" id="sld-hosp-kw">—</text>
+          <text x="130" y="371" class="t-sub" text-anchor="middle" id="sld-hosp-state">—</text>
+        </g>
+
+        <!-- EV feeder -->
+        <g id="brk-ev" class="brk closed" data-node="cb_ev" tabindex="0" role="button" aria-label="EV feeder breaker">
+          <rect x="304" y="222" width="32" height="32" rx="5"/><path class="blade" d="M311 247 L329 229"/>
+        </g>
+        <text x="344" y="243" class="t-sub">52-EV</text>
+        <g data-node="ev" tabindex="0" role="button" aria-label="EV chargers">
+          <rect x="246" y="300" width="148" height="78" rx="10" class="node"/>
+          <text x="320" y="322" class="t-label" text-anchor="middle">EV CHARGERS</text>
+          <text x="320" y="338" class="t-sub" text-anchor="middle">non-critical · tier 3</text>
+          <text x="320" y="356" class="t-val" text-anchor="middle" id="sld-ev-kw">—</text>
+          <text x="320" y="371" class="t-sub" text-anchor="middle" id="sld-ev-state">—</text>
+        </g>
+
+        <!-- PV + BESS -->
+        <g data-node="der" tabindex="0" role="button" aria-label="PV and battery inverter">
+          <rect x="494" y="222" width="32" height="32" rx="5" class="inverter"/>
+          <path d="M499 236 q3.5 -6 7 0 t7 0" class="inv-glyph"/><path d="M509 246 h12 M509 249 h12" class="inv-glyph"/>
+          <rect x="436" y="300" width="148" height="78" rx="10" class="node"/>
+          <text x="510" y="322" class="t-label" text-anchor="middle">PV + BESS</text>
+          <text x="510" y="338" class="t-sub" text-anchor="middle" id="sld-der-state">—</text>
+          <text x="510" y="356" class="t-val" text-anchor="middle" id="sld-der-kw">—</text>
+          <text x="510" y="371" class="t-sub" text-anchor="middle">250 kWp · 500 kWh</text>
+        </g>
+      </svg>
+      <div class="legend-row small muted">
+        <span><i class="lg live"></i>energized, dots = power flow</span>
+        <span><i class="lg dead"></i>de-energized</span>
+        <span><i class="lg brk-c"></i>closed</span>
+        <span><i class="lg brk-o"></i>open</span>
+        <span><i class="lg brk-s"></i>synchronizing</span>
+      </div>
+    </div>
+
+    <div class="panel charts-panel">
+      <header class="panel-head">
+        <h2>Telemetry <span class="muted small">(utility side of the PCC)</span></h2>
+        <div class="seg" role="group" aria-label="Time window">
+          <button data-win="5000">5 s</button><button data-win="10000" class="on">10 s</button>
+          <button data-win="30000">30 s</button><button data-win="60000">60 s</button>
+        </div>
+        <button class="btn tiny" id="btn-live" hidden>Return to live ⟶</button>
+      </header>
+      <p class="chart-help small muted" id="chart-help">Scroll to zoom · drag to pan · double-click to reset</p>
+      <div class="chart" data-chart="f"><div class="chart-head"><span class="chart-title">Frequency</span><span class="chart-now mono" id="now-f">—</span></div>
+        <canvas id="c-f" aria-label="Frequency chart"></canvas><div class="tip" hidden></div></div>
+      <div class="chart" data-chart="v"><div class="chart-head"><span class="chart-title">Voltage (L-N)</span><span class="chart-now mono" id="now-v">—</span></div>
+        <canvas id="c-v" aria-label="Voltage chart"></canvas><div class="tip" hidden></div></div>
+      <div class="chart" data-chart="r"><div class="chart-head"><span class="chart-title">RoCoF</span><span class="chart-now mono" id="now-r">—</span></div>
+        <canvas id="c-r" aria-label="Rate of change of frequency chart"></canvas><div class="tip" hidden></div></div>
+      <div class="legend-row small muted">
+        <span><i class="lg dash crit"></i>instantaneous trip</span>
+        <span><i class="lg dash ser"></i>definite-time trip (pickup)</span>
+        <span><i class="lg dash warn"></i>alarm band</span>
+        <span><i class="lg shade"></i>islanded</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Control dock ------------------------------------------------------------->
+  <aside class="panel dock" aria-label="Interactive fault and RTOS control dock">
+    <header class="panel-head">
+      <h2>Fault &amp; RTOS control dock</h2>
+      <span class="pill neutral" id="dock-target">—</span>
+    </header>
+
+    <section class="dock-sec">
+      <h3>Scenario triggers</h3>
+      <div class="scn-grid" id="scn-grid"></div>
+    </section>
+
+    <section class="dock-sec">
+      <div class="sec-head">
+        <h3>Custom operating point</h3>
+        <label class="switch small"><input type="checkbox" id="custom-on"><span class="track"><span class="thumb"></span></span><span>Drive grid from sliders</span></label>
+      </div>
+      <div class="sliders" id="sliders"></div>
+    </section>
+
+    <section class="dock-sec">
+      <h3>QNX RTOS stress test</h3>
+      <label class="switch"><input type="checkbox" id="hogs-on"><span class="track"><span class="thumb"></span></span>
+        <span><b>4× CPU-hog background threads</b><br><small class="muted">SCHED_OTHER busy loops vs. <code>protection_relay</code> SCHED_FIFO 30</small></span></label>
+      <label class="switch" id="whatif-wrap"><input type="checkbox" id="whatif-on"><span class="track"><span class="thumb"></span></span>
+        <span><b>What-if: demote relay to SCHED_OTHER 10</b><br><small class="muted" id="whatif-note">Simulator only: shows what happens without real-time priority</small></span></label>
+      <div class="cores" id="cores"></div>
+      <div class="legend-row small muted"><span><i class="lg core-rt"></i>relay + injector (RT)</span><span><i class="lg core-bg"></i>hog threads</span></div>
+      <div class="det" id="det-line">—</div>
+    </section>
+
+    <section class="dock-sec" id="sync-panel">
+      <h3>Breaker &amp; sync-check (ANSI 25)</h3>
+      <div class="sync-wrap">
+        <svg class="scope" viewBox="0 0 160 160" aria-label="Synchroscope">
+          <circle cx="80" cy="80" r="70" class="scope-ring"/>
+          <path d="M80 10 A70 70 0 0 1 86.1 10.27 L80 80 Z" class="scope-win"/>
+          <path d="M80 10 A70 70 0 0 0 73.9 10.27 L80 80 Z" class="scope-win"/>
+          <g class="scope-ticks">
+            <line x1="80" y1="12" x2="80" y2="22"/><line x1="148" y1="80" x2="138" y2="80"/><line x1="80" y1="148" x2="80" y2="138"/><line x1="12" y1="80" x2="22" y2="80"/>
+            <line x1="128.1" y1="31.9" x2="121" y2="39"/><line x1="128.1" y1="128.1" x2="121" y2="121"/><line x1="31.9" y1="128.1" x2="39" y2="121"/><line x1="31.9" y1="31.9" x2="39" y2="39"/>
+          </g>
+          <text x="80" y="122" class="scope-lbl" text-anchor="middle">Δθ</text>
+          <text x="140" y="150" class="scope-lbl" text-anchor="end">FAST ⟳</text>
+          <text x="20" y="150" class="scope-lbl">⟲ SLOW</text>
+          <g id="sync-needle"><line x1="80" y1="80" x2="80" y2="18" class="needle"/><circle cx="80" cy="80" r="5" class="needle-hub"/></g>
+        </svg>
+        <div class="sync-checks">
+          <span class="pill" id="sync-state">—</span>
+          <ul>
+            <li id="chk-dtheta"><span class="ic"></span>Δθ <span class="val mono">—</span><span class="lim mono">—</span></li>
+            <li id="chk-df"><span class="ic"></span>Δf <span class="val mono">—</span><span class="lim mono">—</span></li>
+            <li id="chk-dv"><span class="ic"></span>ΔV <span class="val mono">—</span><span class="lim mono">—</span></li>
+            <li id="chk-grid"><span class="ic"></span>Utility <span class="val mono">—</span><span class="lim mono">—</span></li>
+          </ul>
+          <span class="small muted">Island bus: <span class="mono" id="sync-island">—</span></span>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" data-act="sync_reclose">Sync-check &amp; PCC re-close</button>
+        <button class="btn danger" data-act="unsafe_reclose">Attempt unsafe re-close</button>
+        <button class="btn" data-act="manual_open">Open PCC (island)</button>
+      </div>
+      <div class="diag" id="sync-diag" hidden></div>
+    </section>
+  </aside>
+
+  <!-- RTOS determinism + protection elements ----------------------------------->
+  <section class="panel hist-panel">
+    <header class="panel-head">
+      <h2>Latency histogram <span class="muted small">(sample → reply, every 1 kHz frame)</span></h2>
+      <button class="btn tiny" id="hist-reset">Reset</button>
+    </header>
+    <div class="hist-wrap"><canvas id="c-hist" aria-label="Latency histogram"></canvas><div class="tip" hidden id="hist-tip"></div></div>
+    <div class="stats mono" id="hist-stats">—</div>
+    <p class="small muted">Red dots on the axis mark individual trips. Bars to the right of the dashed line exceed the latency budget.</p>
+  </section>
+
+  <section class="panel prot-panel">
+    <header class="panel-head">
+      <h2>Protection elements <span class="muted small">(IEEE 1547-style, 50 Hz adaptation)</span></h2>
+      <button class="btn tiny" id="settings-reset">Reset settings</button>
+    </header>
+    <div class="prot-grid">
+      <div class="stages-wrap"><table class="stages" id="stages"><thead><tr><th>Element</th><th>Pickup</th><th>Clearing</th><th>Timer</th></tr></thead><tbody></tbody></table></div>
+      <div class="curves">
+        <div class="seg" role="tablist" aria-label="Trip curve">
+          <button role="tab" data-curve="f" class="on" aria-selected="true">Frequency</button>
+          <button role="tab" data-curve="v" aria-selected="false">Voltage</button>
+        </div>
+        <canvas id="c-curve-f" aria-label="Frequency trip curve"></canvas>
+        <canvas id="c-curve-v" aria-label="Voltage trip curve" hidden></canvas>
+        <p class="small muted">Shaded = trip region. The dot shows the operating point (x = time the element has been picked up).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Event log ---------------------------------------------------------------->
+  <section class="panel events-panel" id="events">
+    <header class="panel-head">
+      <h2>Protection event &amp; oscillography log <span class="muted small" id="event-count"></span></h2>
+      <div class="ev-tools">
+        <input type="search" id="event-search" placeholder="Filter events…" aria-label="Filter events">
+        <button class="btn tiny" id="ev-csv">Export CSV</button>
+        <button class="btn tiny" id="ev-json">Export JSON report</button>
+        <button class="btn tiny" id="ev-capture" disabled>Last fault capture</button>
+      </div>
+    </header>
+    <div class="chips" role="group" aria-label="Event filters">
+      <button class="chip" data-filter="ALARM" aria-pressed="true">ALARM</button>
+      <button class="chip" data-filter="TRIP" aria-pressed="true">TRIP</button>
+      <button class="chip" data-filter="LOAD_SHED" aria-pressed="true">LOAD_SHED</button>
+      <button class="chip" data-filter="SYNC_LOCKOUT" aria-pressed="true">SYNC_LOCKOUT</button>
+      <button class="chip" data-filter="RECLOSE" aria-pressed="true">RECLOSE / SYNC</button>
+      <button class="chip" data-filter="SYSTEM" aria-pressed="true">SYSTEM</button>
+    </div>
+    <ul class="event-list" id="event-list" aria-live="polite"></ul>
+  </section>
+</main>
+
+<footer class="foot small muted">
+  <span><kbd>1</kbd>–<kbd>5</kbd> scenarios · <kbd>H</kbd> CPU hogs · <kbd>R</kbd> sync re-close · <kbd>U</kbd> unsafe re-close · <kbd>O</kbd> open PCC · <kbd>L</kbd> live edge</span>
+  <span>Educational prototype. Not a certified protection relay (IEC 60255 / IEEE 1547). ·
+    <a href="https://github.com/Samra761/qnx-microgrid-shield" rel="noopener">Source on GitHub</a></span>
+</footer>
+
+<!-- Inspector drawer -->
+<aside class="drawer" id="inspector" aria-hidden="true" aria-labelledby="inspector-title">
+  <header><h2 id="inspector-title">Inspector</h2><button class="icon-btn" id="inspector-close" aria-label="Close inspector">✕</button></header>
+  <div id="inspector-body"></div>
+</aside>
+
+<!-- Fault capture modal -->
+<div class="modal" id="capture-modal" role="dialog" aria-modal="true" aria-labelledby="cap-title" hidden>
+  <div class="modal-card panel">
+    <header class="panel-head">
+      <h2 id="cap-title">Fault capture</h2>
+      <div class="ev-tools">
+        <button class="btn tiny" id="cap-export-cfg">Export COMTRADE (.cfg/.dat)</button>
+        <button class="btn tiny" id="cap-export-csv">Export CSV</button>
+        <button class="icon-btn" id="cap-close" aria-label="Close">✕</button>
+      </div>
+    </header>
+    <div class="cap-meta small" id="cap-meta"></div>
+    <div class="cap-wrap"><canvas id="cap-canvas" aria-label="Fault waveform capture"></canvas><div class="tip mono" id="cap-tip" hidden></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="noscript">This control center needs JavaScript.</p></noscript>
+</body>
+</html>

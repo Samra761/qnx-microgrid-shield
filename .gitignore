@@ -1,0 +1,6 @@
+bin/*
+!bin/.gitkeep
+*.o
+__pycache__/
+.vercel/
+.DS_Store

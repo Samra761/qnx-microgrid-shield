@@ -1,0 +1,9 @@
+# Only public/ is deployed; keep QNX sources and tooling out of the upload.
+src/
+scripts/
+bin/
+dashboard/
+docs/
+Makefile
+CODELAB.md
+*.bat
