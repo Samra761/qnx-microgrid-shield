@@ -25,7 +25,7 @@ export function createMaterials() {
     porcelain: phys({ color: 0xa9b6ca, metalness: 0.0, roughness: 0.16, clearcoat: 1.0, clearcoatRoughness: 0.06 }, 0.9),
     porcelainBrown: phys({ color: 0x5a3c2c, metalness: 0.0, roughness: 0.2, clearcoat: 1.0, clearcoatRoughness: 0.08 }, 0.9),
     concrete: std({ color: 0x1a2130, metalness: 0.05, roughness: 0.9 }),
-    glass: phys({ color: 0x0a1626, metalness: 0.9, roughness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.02 }, 1.7),
+    glass: phys({ color: 0x0a1626, metalness: 0.9, roughness: 0.1, clearcoat: 1.0, clearcoatRoughness: 0.06 }, 1.05),
     rubber: std({ color: 0x0a0c10, metalness: 0.1, roughness: 0.85 }),
     carPaint: [0x1d2b44, 0x2a2f3a, 0x3b1f2e, 0x15322f].map((c) => phys({ color: c, metalness: 0.85, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.04 }, 1.3)),
     conductor: std({ color: 0x8a93a6, metalness: 0.95, roughness: 0.3, emissive: new THREE.Color(0x00f0ff), emissiveIntensity: 0.4 }),

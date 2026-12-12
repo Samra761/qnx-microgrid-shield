@@ -126,6 +126,10 @@ export class MicrogridSim {
         const id = typeof p.value === 'string' ? (SCENARIOS.find((s) => s.key === p.value) || {}).id : p.value;
         if (!(id >= 1 && id <= 6)) return { ok: false, error: 'scenario must be 1..6' };
         this.ctl.scenario = id;
+        if (p.fast && id === 1) {
+          // instant utility restoration (demo pacing): skip the 1.2 s recovery ramp
+          Object.assign(this.g, { fTrue: 50, f: 50, v: 230, vMeas: 230, rocof: 0, dfdt: 0 });
+        }
         return reply({ value: id });
       }
       case 'custom':

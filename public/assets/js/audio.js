@@ -109,8 +109,15 @@ export class Soundscape {
   snap() {
     if (!this.live) return;
     const t = this.ctx.currentTime + 0.01;
+    // metallic vacuum-breaker clack: inharmonic ringing partials
+    [[2380, 0.16], [4130, 0.09], [6210, 0.05]].forEach(([f, g]) => this.tone(t, f, 0.32, g, 'sine', 0.001));
     this.noiseBurst(t, 0.05, 3200, 0.9, 0.55);          // contact crack
-    this.noiseBurst(t + 0.004, 0.18, 900, 0.7, 0.25);   // arc hiss
+    // electrical arc crackle: a burst of random micro-discharges
+    for (let i = 0; i < 14; i++) {
+      const dt = Math.random() * 0.26;
+      this.noiseBurst(t + dt, 0.012 + Math.random() * 0.02, 1500 + Math.random() * 5000, 2.5, 0.12 + Math.random() * 0.22);
+    }
+    this.noiseBurst(t + 0.004, 0.22, 900, 0.7, 0.22);   // arc hiss
     const thump = this.tone(t, 110, 0.22, 0.5, 'sine', 0.002);
     thump.frequency.exponentialRampToValueAtTime(48, t + 0.2);
   }
@@ -143,11 +150,12 @@ export class Soundscape {
 
   alarm(on) {
     if (on && !this.alarmTimer && this.live) {
-      const pulse = () => {
+      const pulse = () => {            // sonar-like telemetry ping
         if (!this.live) return;
         const t = this.ctx.currentTime + 0.01;
-        this.tone(t, 880, 0.14, 0.05);
-        this.tone(t + 0.17, 660, 0.18, 0.04);
+        const o = this.tone(t, 1240, 0.9, 0.06, 'sine', 0.004);
+        o.frequency.exponentialRampToValueAtTime(1120, t + 0.85);
+        this.tone(t + 0.12, 1240, 0.5, 0.018, 'sine', 0.004);   // faint echo
       };
       pulse();
       this.alarmTimer = setInterval(pulse, 1400);

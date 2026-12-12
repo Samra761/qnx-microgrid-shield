@@ -45,9 +45,15 @@
     <span class="budget" id="hdr-budget">budget 20 µs</span>
   </div>
   <div class="spacer"></div>
-  <button class="demo-btn" id="demo-btn" title="45-second guided walkthrough of all five scenarios (G)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z" fill="currentColor"/></svg><span>Guided Demo</span></button>
-  <button class="icon-btn sound" id="sound-btn" aria-pressed="false" title="Soundscape (muted)" aria-label="Toggle soundscape">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="s-off" d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+  <button class="demo-btn" id="demo-btn" title="30-second autonomous judge demo (G)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z" fill="currentColor"/></svg><span>30s Judge Demo</span></button>
+  <button class="tog-btn" id="sound-btn" aria-pressed="false" title="Procedural sound effects (Web Audio, muted)" aria-label="Toggle sound effects">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="s-off" d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>SFX</span>
+  </button>
+  <button class="tog-btn" id="voice-btn" aria-pressed="false" title="AI voiceover for the judge demo (browser speech synthesis, off)" aria-label="Toggle AI voiceover">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.8 20c.6-3.6 3.2-5.6 6.2-5.6s5.6 2 6.2 5.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="v-wave" d="M17 6.5a4 4 0 0 1 0 5M19.6 4.5a7 7 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Voice</span>
+  </button>
+  <button class="tog-btn proof" id="proof-btn" title="QNX 8.0 architecture and execution proof" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4 6v6c0 5 3.4 8.4 8 9.4 4.6-1 8-4.4 8-9.4V6l-8-3.2Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8.4 12 2.5 2.5 4.8-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>QNX Proof</span>
   </button>
   <div class="mode" role="group" aria-label="Data source">
     <button data-mode="live" id="mode-live"><i></i>LIVE QNX QEMU</button>
@@ -65,6 +71,67 @@
     <p class="help">Run <code>python dashboard/server.py --allow-origin https://&lt;app&gt;.vercel.app</code> next to the QEMU VM, then enter <code>http://127.0.0.1:8080</code> (or a tunnel URL plus the printed token).</p>
   </div>
 </header>
+
+<!-- Experience switcher --------------------------------------------------->
+<nav class="mode-pills glass" aria-label="Experience">
+  <button data-xp="story" class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v9m0 0-3-3m3 3 3-3M3.5 14h9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Story Scroll</button>
+  <button data-xp="free"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="8" cy="8" rx="5.5" ry="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>3D Free-Roam &amp; Zoom</button>
+  <button data-xp="demo" class="xp-demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3v10l8.5-5-8.5-5Z" fill="currentColor"/></svg>30s Auto-Demo</button>
+</nav>
+
+<!-- Scroll story ------------------------------------------------------------>
+<section class="story" id="story" aria-label="Story: how the QNX microgrid shield works">
+  <div class="story-card hero" data-ch="0">
+    <span class="kicker">QNX Global Hackathon 2026 · Robotics &amp; Medical</span>
+    <h1 class="kinetic"><span>A hospital microgrid</span> <span>that islands</span> <span class="grad">in microseconds.</span></h1>
+    <p>A deterministic IEEE 1547-style protection relay running on <b>QNX Neutrino 8.0</b>. When the utility collapses it opens the point of common coupling, sheds the EV chargers and keeps life-safety loads on solar and batteries.</p>
+    <div class="hero-chips" id="hero-chips"></div>
+    <div class="cta-row">
+      <button class="cta primary" id="cta-demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3v10l8.5-5-8.5-5Z" fill="currentColor"/></svg>Launch 30s Judge Demo</button>
+      <button class="cta" id="cta-explore">Explore interactive twin</button>
+    </div>
+  </div>
+  <div class="story-card" data-ch="1">
+    <span class="chap">01 · The real-time problem</span>
+    <h2 class="kinetic"><span>Islanding is a</span> <span>scheduling problem.</span></h2>
+    <p>IEEE 1547 expects a microgrid to separate from a collapsing utility fast and every time. A protection task that has to wait for a time-sharing scheduler misses that deadline when the CPU is busy, which is exactly when faults happen.</p>
+    <div class="cmp" id="cmp"></div>
+  </div>
+  <div class="story-card" data-ch="2">
+    <span class="chap">02 · Microkernel architecture on QNX 8.0</span>
+    <h2 class="kinetic"><span>Every sample is a</span> <span>synchronous message.</span></h2>
+    <div class="ipc" id="ipc">
+      <div class="ipc-node"><b>fault_sim</b><small>SCHED_FIFO 10 · 1 kHz</small></div>
+      <div class="ipc-link"><i></i><span>MsgSend()</span></div>
+      <div class="ipc-node path"><b>/dev/name/local/microgrid_relay</b><small>_NTO_CHF_FIXED_PRIORITY</small></div>
+      <div class="ipc-link"><i></i><span>MsgReceive() → stages → MsgReply()</span></div>
+      <div class="ipc-node hot"><b>protection_relay</b><small>SCHED_FIFO 30 · mlockall · ClockCycles()</small></div>
+      <div class="ipc-link"><i></i><span>write(grid_state_t)</span></div>
+      <div class="ipc-node"><b>grid_resmgr → /dev/microgrid</b><small>resource manager · extended OCB · JSON</small></div>
+    </div>
+    <div class="metrics" id="ipc-metrics"></div>
+  </div>
+  <div class="story-card" data-ch="3">
+    <span class="chap">03 · Grid-forming islanding</span>
+    <h2 class="kinetic"><span>The utility fails.</span> <span class="grad">The hospital doesn't notice.</span></h2>
+    <p>On a blackout the PCC opens and the EV fast-chargers are shed. PV + BESS switch to grid-forming V/f control and pull the 400 V bus back to 230 V / 50 Hz in about 50 ms, while the utility side stays dead.</p>
+    <div class="dualbus" id="dualbus"></div>
+  </div>
+  <div class="story-card" data-ch="4">
+    <span class="chap">04 · Interactive SCADA sandbox</span>
+    <h2 class="kinetic"><span>Now it's</span> <span class="grad">your grid.</span></h2>
+    <p>Keep scrolling to unlock the full control center: orbit, zoom from the breaker contacts to an aerial view, click any asset, inject faults.</p>
+  </div>
+  <nav class="story-rail" id="story-rail" aria-label="Chapters">
+    <div class="rail-track"><i id="rail-fill"></i></div>
+    <button data-go="0"><span>Intro</span></button>
+    <button data-go="1"><span>Problem</span></button>
+    <button data-go="2"><span>QNX IPC</span></button>
+    <button data-go="3"><span>Islanding</span></button>
+    <button data-go="4"><span>Sandbox</span></button>
+  </nav>
+  <div class="scroll-hint" id="scroll-hint"><span>Scroll</span><i></i></div>
+</section>
 
 <!-- Camera presets ---------------------------------------------------------->
 <nav class="cam-pills glass" aria-label="Camera viewpoints">
@@ -192,7 +259,7 @@
 </div>
 
 <footer class="hud-bottom">
-  <span><kbd>G</kbd> guided demo · <kbd>1</kbd>–<kbd>5</kbd> scenarios · <kbd>H</kbd> hogs · <kbd>R</kbd> sync re-close · <kbd>U</kbd> unsafe · <kbd>O</kbd> open PCC · <kbd>C</kbd> orbit · <kbd>M</kbd> sound</span>
+  <span><kbd>G</kbd> 30s demo · <kbd>1</kbd>–<kbd>5</kbd> scenarios · <kbd>H</kbd> hogs · <kbd>R</kbd> sync re-close · <kbd>U</kbd> unsafe · <kbd>O</kbd> open PCC · <kbd>C</kbd> orbit · <kbd>M</kbd> sound · <kbd>V</kbd> voice</span>
   <span><a href="/classic">Classic console</a> · <a href="https://github.com/Samra761/qnx-microgrid-shield" rel="noopener">GitHub</a> · educational prototype, not a certified relay</span>
 </footer>
 
@@ -210,6 +277,43 @@
     <div class="cap-meta small" id="cap-meta"></div>
     <div class="cap-wrap"><canvas id="cap-canvas" aria-label="Fault waveform capture"></canvas><div class="tip mono" id="cap-tip" hidden></div></div>
   </div>
+</div>
+
+<!-- QNX architecture & execution proof -->
+<div class="modal" id="proof-modal" role="dialog" aria-modal="true" aria-labelledby="proof-title" hidden>
+  <div class="modal-card glass proof-card">
+    <header class="modal-head">
+      <h2 id="proof-title">QNX 8.0 architecture &amp; execution proof</h2>
+      <div class="mode proof-src" role="group" aria-label="Data source">
+        <button data-proof-src="live">LIVE QNX QEMU (SSH)</button>
+        <button data-proof-src="sim">VERCEL 3D SIMULATOR</button>
+      </div>
+      <button class="icon-btn" id="proof-close" aria-label="Close">✕</button>
+    </header>
+    <div class="proof-grid">
+      <section>
+        <h3>Process architecture</h3>
+        <table class="kv proof-arch">
+          <tr><th>protection_relay</th><td>SCHED_FIFO 30 · <code>mlockall()</code> · <code>name_attach()</code> on a <code>_NTO_CHF_FIXED_PRIORITY</code> channel · <code>TimerTimeout()</code> watchdog · <code>ClockCycles()</code> timing</td></tr>
+          <tr><th>grid_resmgr</th><td><code>resmgr_attach()</code> → <code>/dev/microgrid</code> · extended OCB snapshot per <code>open()</code> · per-CPU load via <code>devctl(DCMD_PROC_TIDSTATUS)</code></td></tr>
+          <tr><th>fault_sim</th><td>SCHED_FIFO 10 · 1 kHz <code>MsgSend()</code> stream · 4 CPU-hog threads (SCHED_OTHER 9) · <code>ThreadCtl(_NTO_TCTL_RUNMASK)</code></td></tr>
+          <tr><th>server.py</th><td>Windows bridge: <code>ssh -o MACs=hmac-sha2-256 -o Ciphers=aes256-ctr</code> → <code>grid_resmgr -w 250</code> and <code>fault_sim --remote</code></td></tr>
+        </table>
+        <h3>Reported by the running relay</h3>
+        <div class="proof-live" id="proof-live"></div>
+      </section>
+      <section>
+        <h3>Captured from the target <span class="muted small" id="proof-when"></span></h3>
+        <div id="proof-out" class="proof-out"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Autonomous demo cursor -->
+<div class="ai-cursor" id="ai-cursor" aria-hidden="true">
+  <svg viewBox="0 0 24 24"><path d="M4 2.5 19.5 12 12.6 13.6 9.4 20.8 4 2.5Z" fill="#E9FDFF" stroke="#00F0FF" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <span>AI JUDGE</span>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

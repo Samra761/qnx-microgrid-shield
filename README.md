@@ -170,27 +170,48 @@ Then either drive the relay by hand from a third session (`cd mg` then `./fault_
 * **AC travelling-wave energy tubes.** A custom shader runs along conductors, conduits and the busbar. Crest speed follows |kW| × f/50, and crests run backwards for reverse power flow from PV + BESS. Each tube breathes with voltage and glows with load.
 * **Mood follows the grid state.** NORMAL is cyan and emerald, and ALARM is amber. TRIP turns the scene crimson: a 150 ms plasma arc between the parting vacuum-interrupter contacts, a damped camera micro-shake and an expanding shockwave across the deck. While ISLANDED, violet-to-cyan grid-forming waves spread from the PV + BESS inverter. Volumetric light cones sit over the helipad, the PCC and the BESS, with rising energy motes above live equipment.
 
+**Three experiences** (switcher at the top of the page)
+* **Story Scroll** (default). The page opens on a hero shot with two calls to action. Scrolling (wheel, trackpad, touch or ↑/↓) drives the camera along a Catmull-Rom rail through five chapters with damped, Lenis-style easing and kinetic captions:
+  1. **The real-time problem.** A close-up of the 132 kV tower and transformer, with a log-scale bar comparing a time-sharing scheduler's 4 ms slice wait (what-if model) with the relay's live SCHED_FIFO 30 p99.9.
+  2. **Microkernel architecture.** A dive into the PCC switchgear, which turns into an x-ray hologram. A live diagram follows `fault_sim` → `MsgSend()` → `/dev/name/local/microgrid_relay` → `protection_relay` → `/dev/microgrid`, with latency metrics. The CPU hogs switch on for this chapter.
+  3. **Grid-forming islanding.** A sweep over the PV + BESS yard and the hospital while the utility blacks out, with utility vs. 400 V bus readouts side by side.
+  4. **Interactive sandbox.** Scrolling past the end slides in the full SCADA HUD.
+
+  Chapter scenarios only run in the browser simulator. Scrolling never sends commands to a live target.
+* **3D Free-Roam & Zoom.** The full HUD, with OrbitControls on the same mouse wheel (zoom from the breaker contacts out to an aerial view) and no conflict with the story scroll.
+* **▶ 30s Auto-Demo.** The autonomous judge demo (below).
+
+Deep links: `/#demo` starts the demo, and `/#sandbox` opens free-roam.
+
 **Interaction**
 * **Free-roam camera.** Drag to orbit, right-drag to pan, scroll or pinch to zoom, with damping. Five fly-to presets (*Overview, PCC Breaker, Hospital Load, PV + BESS, Cinematic Orbit*) ease the camera between viewpoints. The projection centre shifts into whatever screen area the HUD panels leave free.
 * **Click-to-inspect.** Hover any 3D asset or its floating tag to outline it. Clicking flies the camera to the asset and opens a **node inspector** with kW / kVAR / PF / THD tiles, live V, f and breaker state, and the `/dev/microgrid` keys behind them. It also has direct controls: manual PCC trip, sync-check close, utility blackout / restore, EV shed override (simulator only) and irradiance presets.
 * **ANSI 25 synchroscope.** While islanded, a floating synchroscope shows the 400 V bus phasor (reference) and the rotating utility phasor, with live Δθ, Δf and ΔV against the sync-check limits. *Sync-check re-close* slews the inverter phase into the close window and the PCC snaps shut.
 * **Dual-trace oscillography.** Frequency, voltage and RoCoF strip charts plot the utility side (dashed crimson) under the 400 V bus (solid cyan) against the IEEE 1547 thresholds. Scroll to zoom and drag to pan. In the simulator you can drag a ● threshold to retune it.
 * **Event log.** Filter by `ALARM`, `TRIP`, `LOAD_SHED`, `SYNC_LOCKOUT` or `RECLOSE`, and export CSV or a JSON report. Each TRIP has a **Waveform** button that opens a ±200 ms fault capture, exportable as IEEE C37.111-1999 ASCII COMTRADE (`.cfg` / `.dat`) or CSV.
-* **Procedural soundscape (`M`).** Web Audio API, muted by default, with no audio files. A transformer hum follows the bus frequency and load, plus a breaker trip snap and close clunk, an alarm pulse, a sync-lock chime and a lockout buzz.
+* **Procedural soundscape (🔊 SFX, `M`).** Web Audio API, muted by default, with no audio files:
+  * a transformer hum whose pitch follows the bus frequency;
+  * a metallic vacuum-breaker clack with arc crackle on trip, and a close clunk;
+  * a sonar-like alarm ping;
+  * an ascending sync-lock chord and a lockout buzz.
+* **AI voiceover (🗣️ Voice, `V`).** Optional narration of the demo through the browser's `speechSynthesis`. It is generated live from telemetry, with no recordings.
+* **QNX 8.0 Proof.** A modal with the process architecture and what the running relay reports. In live mode it adds output captured from the target through the bridge's read-only `/api/proof` endpoint: `uname -a`, `pidin` for the relay and the resource manager (the priority column shows `30f` = SCHED_FIFO 30), `ls -l /dev/microgrid /dev/name/local`, `pidin info` and the head of `/dev/microgrid`. In simulator mode it lists the commands instead of inventing output.
 
-**▶ Guided Demo (`G`): the 45-second judge walkthrough**
+**▶ 30s Judge Demo (`G`): the autonomous walkthrough**
 
-One click runs the whole story against the active data source (browser simulator or live QNX target). It drives the real controls, flies the camera and narrates each stage with live telemetry chips.
+One click runs a scripted 30-second sequence against the active data source (browser simulator or live QNX target). A glowing **AI JUDGE** cursor glides to each real control and clicks it. The camera choreographs itself, a timeline banner shows live captions and telemetry chips, the trip plays in 0.3× slow motion for 0.8 s, and the optional voiceover narrates.
 
-| Stage | Time | What happens |
+| Time | Stage | What happens |
 |---|---|---|
-| 1 · Normal grid-tied | 0–8 s | 50.00 Hz / 230 V; the utility and PV share the hospital and EV load |
-| 2 · Cloud-cover solar sag | 8–16 s | 49.55 Hz / 216 V alarm, PV drops to 35 %, the BESS discharges to support the bus |
-| 3 · QNX RTOS stress | 16–24 s | 4 CPU-hog threads saturate every core; `SCHED_FIFO 30` keeps p99.9 inside the 20 µs budget |
-| 4 · Utility blackout | 24–35 s | Instantaneous RoCoF trip in microseconds, EV bay shed, PV + BESS grid-forming at 230 V / 50 Hz |
-| 5 · Restoration | 35–45 s | The utility returns, the synchroscope phase-locks (Δθ → 0°) and the PCC re-closes |
+| 0:00–0:05 | Nominal grid-tied | Low-angle orbit; energy flows utility → PCC → hospital and EV bay at 50.00 Hz / 230 V |
+| 0:05–0:11 | Cloud-cover solar sag | The cursor clicks *Cloud-Cover Solar Sag*: clouds shade the PV array, 49.55 Hz, ALARM without a nuisance trip, BESS discharges |
+| 0:11–0:17 | 100 % CPU contention | The cursor switches on 4 CPU-hog threads; the core bars saturate while per-frame latency holds |
+| 0:17–0:24 | Utility blackout | The cursor clicks *Utility Blackout*: snap-zoom to the PCC, plasma arc, shockwave, EV bay shed, and the bus self-heals to 230 V / 50 Hz while the utility stays crimson |
+| 0:24–0:30 | Lockout → phase-lock | *Unsafe* is refused with a SYNC LOCKOUT, the utility is restored, and *Sync-check re-close* phase-locks (Δθ → 0°) and re-closes the PCC |
 
-**Keyboard:** `G` guided demo · `1`–`5` scenarios · `H` CPU hogs · `R` sync-check re-close · `U` unsafe re-close · `O` open PCC · `C` cinematic orbit · `M` sound · `Esc` close or stop.
+All numbers in the captions (trip latency, Δθ at lockout, bus V/f) come from the running relay. In simulator mode they are labelled *modelled*.
+
+**Keyboard:** `G` 30s demo · `V` voice · ↑/↓ chapters (story) · `1`–`5` scenarios · `H` CPU hogs · `R` sync-check re-close · `U` unsafe re-close · `O` open PCC · `C` cinematic orbit · `M` sound · `Esc` close or stop.
 
 **Performance.** The pixel ratio is capped at 1.5. The shadow map is static and re-renders only while the breaker moves. The outline pass runs only while something is selected. If the frame rate stays below 26 fps, the twin lowers its pixel ratio, then turns off shadows, then the particle layers. If WebGL or the CDN is unavailable, the HUD keeps working and links to the classic console.
 
@@ -258,7 +279,7 @@ The repository [`Samra761/qnx-microgrid-shield`](https://github.com/Samra761/qnx
 
 ## Demo walkthrough (about 3 minutes)
 
-1. **Guided Demo.** Click **▶ Guided Demo** (or press `G`) and let the 45-second story run through all five stages.
+1. **Story.** Scroll through the four chapters from the hero shot, then click **▶ 30s Judge Demo** (or press `G`) and let the autonomous demo run.
 2. **Inspect.** Click the **PCC 52 · VCB** tag. The camera flies in and the node inspector shows the breaker state, Δθ / Δf / ΔV, the last trip latency and the relay's scheduling policy.
 3. **Interlock.** Press `3` to island the microgrid, then `U`. The re-close is refused with a red lockout flash, and the diagnostic lists Δθ, Δf and ΔV.
 4. **Resynchronize.** Press `1`, then `R`. The synchroscope phasor sweeps to 12 o'clock and the PCC snaps shut with a sync-lock chime (turn sound on with `M`).

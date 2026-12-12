@@ -27,11 +27,20 @@ export const PRESETS = {
   hospital:  { pos: [40, 35, 22], target: [9, 14, -13], label: 'Hospital Load' },
   der:       { pos: [54, 26, 32], target: [23, 1.5, -3], label: 'PV + BESS' },
   cinematic: { pos: [-56, 30, 58], target: [4, 4, -2], label: 'Cinematic Orbit', orbit: true },
+  lowOrbit:  { pos: [-44, 10, 42], target: [2, 5, -3], label: 'Low orbit', orbit: true },
   // per-asset framings used by click-to-inspect
   utility:   { pos: [-50, 17, 14], target: [-24, 7, -9], label: 'Utility' },
   bus:       { pos: [4, 15, 27], target: [11, 6, 0], label: 'Main bus' },
   ev:        { pos: [24, 13, 36], target: [8, 2.5, 12.5], label: 'EV bay' },
 };
+// Scroll-story camera rail: one keyframe per chapter (hero, problem, QNX IPC, islanding, sandbox)
+export const STORY_KEYS = [
+  { pos: [-74, 24, 80], target: [2, 9, -6] },
+  { pos: [-46, 13, 19], target: [-24, 9, -9] },
+  { pos: [-16, 9.2, 11.5], target: [-8, 4.6, 0] },
+  { pos: [42, 29, 24], target: [14, 9, -8] },
+  { pos: [-57, 38, 62], target: [-3, 2, -2] },
+];
 export const ASSET_VIEW = { utility: 'utility', pcc: 'pcc', bus: 'bus', hospital: 'hospital', ev: 'ev', der: 'der' };
 const PCC_POS = new THREE.Vector3(-8, 0.36, 0);
 
@@ -56,6 +65,12 @@ export class Twin {
     this.shakeOffset = new THREE.Vector3();
     this.lastOpenState = false;
     this.shockAge = 99;
+    this.timeScale = 1;
+    this.slowUntil = 0;
+    this.holo = null;
+    this.holoAmt = 0;
+    this.storyPos = new THREE.CatmullRomCurve3(STORY_KEYS.map((k) => new THREE.Vector3(...k.pos)), false, 'centripetal');
+    this.storyTgt = new THREE.CatmullRomCurve3(STORY_KEYS.map((k) => new THREE.Vector3(...k.target)), false, 'centripetal');
     this.waves = [];
     this.waveTimer = 0;
     this.tween = null;
@@ -276,7 +291,10 @@ export class Twin {
     this.pccArcLight.position.set(PCC_POS.x, 5.6, PCC_POS.z);
     this.scene.add(this.pccArcLight);
 
+    this.buildClouds();
+
     // labels (clickable: fly to the asset and open the inspector)
+    this.labelObjs = [];
     const mk = (id, pos) => {
       const div = document.createElement('div');
       div.className = 'twin-label';
@@ -292,6 +310,7 @@ export class Twin {
       const obj = new CSS2DObject(div);
       obj.position.set(...pos);
       this.scene.add(obj);
+      this.labelObjs.push(obj);
       return div;
     };
     this.labelEls = {
@@ -406,6 +425,96 @@ export class Twin {
     this.tween = { from: { pos: this.camera.position.clone(), target: this.controls.target.clone() }, to, start: performance.now(), dur: duration * 1000 };
   }
 
+  // ---- scroll story / sandbox API ------------------------------------------
+  // u in [0, 1] along the chapter rail (keyframe i sits at u = i / 4)
+  setStoryPose(u) {
+    this.tween = null;
+    this.controls.autoRotate = false;
+    const k = Math.max(0, Math.min(1, u));
+    const drift = this.reduceMotion ? 0 : 0.6;
+    this.camera.position.copy(this.storyPos.getPoint(k));
+    this.camera.position.x += Math.sin(this.t * 0.21) * drift;
+    this.camera.position.y += Math.sin(this.t * 0.17) * drift * 0.5;
+    this.controls.target.copy(this.storyTgt.getPoint(k));
+  }
+
+  setControlsEnabled(on) { this.controls.enabled = on; }
+
+  flyToPose(pos, target, duration = 1.2) {
+    this.controls.autoRotate = false;
+    this.tween = { from: { pos: this.camera.position.clone(), target: this.controls.target.clone() },
+      to: { pos: pos.clone(), target: target.clone() }, start: performance.now(), dur: duration * 1000 };
+  }
+
+  // time dilation for the trip VFX (does not slow the relay model)
+  slowMo(scale = 0.3, seconds = 0.8) {
+    if (this.reduceMotion) return;
+    this.timeScale = scale;
+    this.slowUntil = performance.now() + seconds * 1000;
+  }
+
+  // x-ray hologram of the PCC switchgear (story chapter 2)
+  setHologram(amount) { this.holoTarget = Math.max(0, Math.min(1, amount)); }
+
+  updateHologram(dt) {
+    const target = this.holoTarget || 0;
+    this.holoAmt += (target - this.holoAmt) * Math.min(1, dt * 3);
+    if (this.holoAmt < 0.01 && !this.holo) return;
+    if (!this.holo) {
+      const mat = new THREE.LineBasicMaterial({ color: new THREE.Color('#00F0FF').multiplyScalar(2.2), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      const lines = [];
+      this.assets.pcc.group.traverse((o) => {
+        if (!o.isMesh || !o.geometry) return;
+        const l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 25), mat);
+        l.raycast = () => {};
+        l.renderOrder = 6;
+        lines.push([o, l]);
+      });
+      lines.forEach(([o, l]) => o.add(l));
+      const scanMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#00F0FF').multiplyScalar(1.6), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+      const scan = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.35, 96), scanMat);
+      scan.rotation.x = -Math.PI / 2;
+      scan.position.set(PCC_POS.x, 1, PCC_POS.z);
+      scan.raycast = () => {};
+      this.scene.add(scan);
+      this.holo = { mat, scan, scanMat };
+    }
+    const a = this.holoAmt;
+    this.holo.mat.opacity = a * 0.9;
+    this.holo.scanMat.opacity = a * 0.7;
+    this.holo.scan.position.y = 0.6 + ((this.t * 0.45) % 1) * 7.5;
+    this.holo.scan.visible = a > 0.01;
+  }
+
+  // drifting cloud shadows over the PV yard (opacity follows lost irradiance)
+  buildClouds() {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grd.addColorStop(0, 'rgba(10,12,20,0.95)'); grd.addColorStop(0.55, 'rgba(10,12,20,0.55)'); grd.addColorStop(1, 'rgba(10,12,20,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    this.clouds = [0, 1, 2, 3].map((i) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(9 + i * 2, 6 + i), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(14 + i * 3.2, 7.5 + i * 0.6, -21 + (i % 2) * 5);
+      m.raycast = () => {};
+      m.userData.phase = i * 1.7;
+      this.scene.add(m);
+      return m;
+    });
+    this.cloudAmt = 0;
+  }
+
+  scaleLabels() {
+    if (!this.labelObjs) return;
+    const cam = this.camera.position;
+    for (const o of this.labelObjs) {
+      const s = Math.max(0.62, Math.min(1.25, 46 / cam.distanceTo(o.position)));
+      o.element.style.scale = s.toFixed(3);
+    }
+  }
+
   setAutoOrbit(on) { this.controls.autoRotate = on && !this.reduceMotion; }
 
   // Put the projection centre in the middle of the screen area that the HUD
@@ -478,12 +587,16 @@ export class Twin {
 
   // -------------------------------------------------------------------------
   frame() {
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const now = performance.now();
+    if (this.slowUntil && now > this.slowUntil) { this.timeScale = 1; this.slowUntil = 0; }
+    const dt = Math.min(0.05, this.clock.getDelta()) * this.timeScale;
     this.t += dt;
     this.trackFps(dt);
     if (this.pointer && !this.tween) this.setHover(this.pick(this.pointer.x, this.pointer.y));
     this.updateCamera();
     this.applyViewOffset(dt);
+    this.updateHologram(dt);
+    this.scaleLabels();
     this.updateEnvironment(dt);
     if (this.state) this.applyState(dt);
     this.updateEffects(dt);
@@ -671,6 +784,12 @@ export class Twin {
     const D = A.der.parts;
     const irr = Math.max(0, Math.min(1, (d.pv_pct ?? 80) / 100));
     D.pvMat.emissiveIntensity += ((0.08 + irr * 0.85) - D.pvMat.emissiveIntensity) * Math.min(1, dt * 3);
+    this.cloudAmt += (Math.max(0, 0.8 - irr) / 0.8 - this.cloudAmt) * Math.min(1, dt * 1.5);
+    this.clouds.forEach((m) => {
+      m.material.opacity = this.cloudAmt * 0.7;
+      m.visible = this.cloudAmt > 0.01;
+      m.position.x = 12 + ((t * 0.9 + m.userData.phase * 4) % 16);
+    });
     const soc = flow.der.soc ?? 80;
     const lit = Math.max(1, Math.ceil(soc / 20));
     const ledCol = flow.der.bessP > 1 ? COLORS.violet : flow.der.bessP < -1 ? COLORS.emerald : COLORS.cyan;

@@ -20,6 +20,7 @@ import { buildCapture, CaptureModal } from './assets/js/comtrade.js';
 import { Soundscape } from './assets/js/audio.js';
 import { SynchroHud } from './assets/js/synchrohud.js';
 import { GuidedDemo } from './assets/js/demo.js';
+import { Voice } from './assets/js/voice.js';
 
 const ON_VERCEL = /\.vercel\.app$/i.test(location.hostname);
 const SCN_BY_NAME = { NORMAL: 1, SOLAR_SAG: 2, UTILITY_BLACKOUT: 3, OVERFREQ_SURGE: 4, VOLTAGE_SWELL: 5, CUSTOM: 6 };
@@ -48,6 +49,7 @@ const app = {
   touch: { hogs: 0, whatif: 0 }, settingsKey: '', inspector: null, busRocofPrev: null,
 };
 const sound = new Soundscape();
+const voice = new Voice();
 let twin = null;
 
 // ---------------------------------------------------------------------------
@@ -112,7 +114,12 @@ async function loadTwin() {
     onFps: (f) => { $('#fps').textContent = `${Math.round(f)} fps`; },
   });
   window.mgsTwin = twin;   // handy for poking at the scene from DevTools
+  twin.setControlsEnabled(app.mode === 'free');
+  if (app.mode === 'story') story.lockUntil = 0;
   updateFocusRect();
+  // deep links for judges: #demo starts the 30 s demo, #sandbox opens free-roam
+  if (location.hash === '#demo') setTimeout(() => setMode('demo'), 600);
+  else if (location.hash === '#sandbox' || location.hash === '#free') setMode('free');
   if (app.d) twin.setState(app.d, app.flow, app.settings);
 }
 
@@ -189,7 +196,14 @@ function updateFocusRect() {
     return;
   }
   const L = $('#dock-left').getBoundingClientRect(); const Rr = $('#dock-right').getBoundingClientRect();
-  const top = $('.cam-pills').getBoundingClientRect().bottom + 8;
+  if (app.mode === 'story') {
+    const hb = $('.hud-top').getBoundingClientRect().bottom;
+    const card = $('#story .story-card.active');
+    const cr = card ? card.getBoundingClientRect() : null;
+    twin.setFocusRect({ x0: cr && cr.width ? Math.min(cr.right + 12, window.innerWidth * 0.55) : 0, x1: window.innerWidth - 70, y0: hb, y1: window.innerHeight });
+    return;
+  }
+  const top = Math.max($('.cam-pills').getBoundingClientRect().bottom, $('.mode-pills').getBoundingClientRect().bottom) + 8;
   let bottom = window.innerHeight - 40;
   for (const el of [$('#synchro-hud'), $('#demo-banner')]) {
     if (el.hidden || !el.classList.contains('on')) continue;
@@ -249,7 +263,7 @@ $('#scn-grid').addEventListener('click', (e) => {
   setSliders(s.f, s.v, s.rocof);
   const pv = s.id === 2 ? CLOUD_PV : CLEAR_PV;           // cloud cover dims the PV array
   if (Number(sl('pv').value) !== pv) { sl('pv').value = pv; setOut('pv'); control('pv', { value: pv }); }
-  control('scenario', { value: s.id });
+  control('scenario', { value: s.id, ...(s.id === 1 && app.fastRestore ? { fast: true } : {}) });
 });
 const sendCustom = () => control('custom', { f: +sl('f').value, v: +sl('v').value, rocof: +sl('rocof').value });
 const sendCustomLive = debounce(sendCustom, 120);
@@ -292,7 +306,10 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'c') setCamera($('.cam-pills .on')?.dataset.cam === 'cinematic' ? 'overview' : 'cinematic');
   else if (k === 'g') toggleDemo();
   else if (k === 'm') toggleSound();
-  else if (k === 'escape') { if (demo.running) demo.stop(); else closeInspector(); }
+  else if (k === 'v') toggleVoice();
+  else if (k === 'escape') { if (!$('#proof-modal').hidden) closeProof(); else if (demo.running) demo.stop(); else closeInspector(); }
+  else if (app.mode === 'story' && ['arrowdown', 'pagedown', ' '].includes(k)) { e.preventDefault(); storyStep(1); }
+  else if (app.mode === 'story' && ['arrowup', 'pageup'].includes(k)) { e.preventDefault(); storyStep(-1); }
 });
 
 // ---------------------------------------------------------------------------
@@ -460,6 +477,7 @@ function detectEvents(d, p, flow) {
       pccKw: cf.pcc.p, pccKvar: cf.pcc.q,
       info: { trip_no: d.trip_count, causes: causeText(d.last_trip_cause), trip_us: d.last_trip_us, clearing_ms: d.last_clearing_ms || 0 } });
     if (twin) twin.trigger('trip');
+    if (twin && demo.running) twin.slowMo(0.3, 0.8);
     sound.snap();
   }
   if (d.protection === 'WARNING' && p.protection === 'NORMAL') {
@@ -472,6 +490,7 @@ function detectEvents(d, p, flow) {
     events.add('SYNC_LOCKOUT', `Unsafe re-close refused (${reasons.join(', ') || 'sync-check'}): Δθ ${fmtSigned(d.dtheta_deg, 1)}°, Δf ${fmtSigned(d.sync_df_hz, 3)} Hz, ΔV ${fmtSigned(d.sync_dv_v, 1)} V`, { ...meta, reasons });
     scope.lockout(reasons, d);
     lockoutFlash();
+    app.lastLockout = { dtheta: d.dtheta_deg, reasons };
     sound.buzz();
     if (twin) twin.trigger('lockout');
   }
@@ -590,9 +609,10 @@ function render(d, flow) {
   const shWas = $('#synchro-hud').classList.contains('on');
   synchro.update(d, s);
   if (shWas !== $('#synchro-hud').classList.contains('on')) setTimeout(updateFocusRect, 380);
-  if (demo.running && d.pcc_breaker !== 'CLOSED' && d.protection === 'TRIPPED') app.islandSnap = { v: d.bus_v_v, f: d.bus_f_hz, gv: d.voltage_v, gf: d.frequency_hz };
+  if (demo.running && d.pcc_breaker !== 'CLOSED' && d.protection === 'TRIPPED' && d.voltage_v < 210) app.islandSnap = { v: d.bus_v_v, f: d.bus_f_hz, gv: d.voltage_v, gf: d.frequency_hz };
   sound.update({ busF: d.bus_f_hz, loadKw: flow.load.p, islanded: d.pcc_breaker !== 'CLOSED', warning: d.protection === 'WARNING' });
   demo.refresh();
+  renderStory(d, flow);
 
   // right drawer: utility (dashed) vs 400 V bus (solid)
   if (!$('#dock-right').classList.contains('collapsed')) {
@@ -771,38 +791,81 @@ function demoContext() {
   const counts = histCounts();
   const edges = d.lat_hist_edges_us || LAT_EDGES_US;
   return { d, f, p999: histPercentile(edges, counts, 0.999), budget: S().latency_budget_us || 20,
-    cpu: Array.isArray(d.cpu) && d.cpu.length ? Math.round(Math.max(...d.cpu) * 100) : null };
+    cpu: Array.isArray(d.cpu) && d.cpu.length ? Math.round(Math.max(...d.cpu) * 100) : null,
+    sim: d.simulated, lockout: app.lastLockout };
 }
 const chipF = (c) => ['Utility', `${fmt(c.d.frequency_hz, 2)} Hz · ${fmt(c.d.voltage_v, 0)} V`, c.d.voltage_v < 205 ? 'bad' : ''];
 const chipBus = (c) => ['400 V bus', `${fmt(c.d.bus_f_hz, 2)} Hz · ${fmt(c.d.bus_v_v, 1)} V`, c.d.pcc_breaker !== 'CLOSED' ? 'ok' : ''];
 const chipTrip = (c) => ['Trip latency', c.d.trip_count ? fmtUs(c.d.last_trip_us) : '—', c.d.trip_count ? (c.d.last_trip_us < c.budget ? 'ok' : 'bad') : ''];
+const chipSrc = (c) => (c.sim ? ['Source', 'SIM · modelled µs', 'warn'] : ['Source', 'LIVE QNX · ClockCycles()', 'ok']);
 const fmtP = (p) => (p === null ? '—' : p === Infinity ? '∞' : `≤ ${p} µs`);
 const camera = (n) => () => setCamera(n);
+
+// ---- AI judge cursor: glides to a control, clicks it -----------------------
+const aiCursor = $('#ai-cursor');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function aiClick(target) {
+  const el = typeof target === 'string' ? $(target) : target;
+  if (!el || !demo.running) return;
+  const body = el.closest('.dock-body');
+  if (body) {
+    const br = body.getBoundingClientRect(); const er = el.getBoundingClientRect();
+    if (er.top < br.top + 8 || er.bottom > br.bottom - 8) { el.scrollIntoView({ block: 'center', behavior: 'instant' }); await wait(80); }
+  }
+  const r = el.getBoundingClientRect();
+  const show = window.innerWidth >= 860 && r.width > 0;
+  if (show) {
+    aiCursor.classList.add('on');
+    aiCursor.style.transform = `translate(${Math.round(r.left + r.width * 0.55)}px, ${Math.round(r.top + r.height * 0.55)}px)`;
+    await wait(760);
+    if (!demo.running) return;
+    aiCursor.classList.add('press');
+    el.classList.add('ai-hit');
+    setTimeout(() => { aiCursor.classList.remove('press'); el.classList.remove('ai-hit'); }, 420);
+  }
+  el.click();
+}
+const say = (fn) => () => voice.say(typeof fn === 'function' ? fn(demoContext()) : fn);
+
 const DEMO_STAGES = [
-  { t0: 0, t1: 8, window: '0–8 s', tone: 'good', title: 'Normal grid-tied operation',
-    text: (c) => `The utility and ${fmt(c.f?.der.pvP ?? 0, 0)} kW of rooftop PV share the hospital and EV load. <code>protection_relay</code> evaluates every 1 ms sample at <b>SCHED_FIFO 30</b> on a QNX fixed-priority channel.`,
-    chips: (c) => [chipF(c), ['PV', `${fmt(c.f?.der.pvP ?? 0, 0)} kW`, ''], ['Utility import', `${fmt(Math.max(0, c.f?.pcc.p ?? 0), 0)} kW`, '']],
-    cues: [{ at: 0, run: () => { demoReset(); camera('cinematic')(); } }] },
-  { t0: 8, t1: 16, window: '8–16 s', tone: 'warning', title: 'Cloud-cover solar sag',
-    text: (c) => `Irradiance falls to 35 % and the utility sags to <b>49.55 Hz / 216 V</b>. That is inside the alarm band, so the relay alarms but does not trip. The BESS discharges ${fmt(Math.max(0, c.f?.der.bessP ?? 0), 0)} kW (frequency-watt support) to hold the bus.`,
+  { t0: 0, t1: 5, window: '0:00–0:05', tone: 'good', title: 'Nominal grid-tied baseline',
+    text: () => 'QNX Microgrid Shield: a deterministic IEEE 1547 PCC islanding relay running on QNX Neutrino 8.0 at <b>SCHED_FIFO priority 30</b>. Energy flows from the utility through the PCC to the hospital and the EV chargers.',
+    chips: (c) => [chipF(c), ['Relay', `${c.d.relay_policy || 'SCHED_FIFO'} ${c.d.relay_priority ?? 30}`, 'ok'], chipSrc(c)],
+    cues: [{ at: 0, run: () => { demoReset(); setCamera('lowOrbit'); } },
+      { at: 0.4, run: say('QNX Microgrid Shield. A deterministic IEEE 1547 islanding relay, running on QNX Neutrino 8, at SCHED FIFO priority 30.') }] },
+  { t0: 5, t1: 11, window: '0:05–0:11', tone: 'warning', title: 'Cloud-cover solar sag: alarm, no nuisance trip',
+    text: (c) => `Cloud transient: the utility dips to <b>${fmt(c.d.frequency_hz, 2)} Hz</b> and the PV array dims. The relay enters <b>${c.d.protection || 'ALARM'}</b> without tripping, and the BESS discharges ${fmt(Math.max(0, c.f?.der.bessP ?? 0), 0)} kW to buffer the drop.`,
     chips: (c) => [chipF(c), ['PV', `${fmt(c.f?.der.pvP ?? 0, 0)} kW`, 'warn'], ['BESS', `${fmtSigned(c.f?.der.bessP ?? 0, 0)} kW`, (c.f?.der.bessP ?? 0) > 1 ? 'ok' : ''], ['Relay', c.d.protection || '—', c.d.protection === 'WARNING' ? 'warn' : '']],
-    cues: [{ at: 0, run: () => { $('[data-scn="2"]').click(); camera('der')(); } }] },
-  { t0: 16, t1: 24, window: '16–24 s', tone: 'stress', title: 'QNX RTOS stress injection',
-    text: (c) => `Four CPU-hog threads at priority 10 pin every core${c.cpu !== null ? ` (peak ${c.cpu} %)` : ''}. The relay is <b>SCHED_FIFO 30</b>, so the kernel preempts the hogs the moment a sample arrives: p99.9 stays ${fmtP(c.p999)}, inside the ${c.budget} µs budget.`,
-    chips: (c) => [['CPU hogs', `${c.d.cpu_hogs || 0} × prio 10`, c.d.cpu_hogs ? 'warn' : ''], ['p99.9', fmtP(c.p999), c.p999 !== null && c.p999 <= c.budget ? 'ok' : 'bad'], ['max', `${fmt(c.d.ipc_lat_max_us, 1)} µs`, c.d.ipc_lat_max_us < c.budget ? 'ok' : 'bad'], ['Relay', `${c.d.relay_policy || 'SCHED_FIFO'} ${c.d.relay_priority ?? 30}`, 'ok']],
-    cues: [{ at: 0, run: () => { $('[data-scn="1"]').click(); setHogs(true); camera('pcc')(); } }] },
-  { t0: 24, t1: 35, window: '24–35 s', tone: 'critical', title: 'Utility grid blackout: island in microseconds',
+    cues: [{ at: 0, run: () => aiClick('[data-scn="2"]') }, { at: 0.9, run: camera('der') },
+      { at: 1.6, run: say((c) => `Cloud transient detected at ${fmt(c.d.frequency_hz, 2)} hertz. The relay enters alarm without a nuisance trip, and the battery discharges to buffer the drop.`) }] },
+  { t0: 11, t1: 17, window: '0:11–0:17', tone: 'stress', title: '100 % CPU contention: SCHED_OTHER vs SCHED_FIFO',
+    text: (c) => `Four background CPU-hog threads saturate the cores${c.cpu !== null ? ` (peak ${c.cpu} %)` : ''}. The relay is SCHED_FIFO 30, so the kernel preempts them on every sample: per-frame p99.9 <b>${fmtP(c.p999)}</b>, max ${fmt(c.d.ipc_lat_max_us, 1)} µs${c.sim ? ' (modelled)' : ''}.`,
+    chips: (c) => [['CPU hogs', `${c.d.cpu_hogs || 0} × SCHED_OTHER`, c.d.cpu_hogs ? 'warn' : ''], ['p99.9', fmtP(c.p999), c.p999 !== null && c.p999 <= c.budget ? 'ok' : 'bad'], ['max', `${fmt(c.d.ipc_lat_max_us, 1)} µs`, c.d.ipc_lat_max_us < c.budget ? 'ok' : 'bad'], chipSrc(c)],
+    cues: [{ at: 0, run: () => aiClick($('#hogs-on').closest('label')) }, { at: 0.9, run: camera('pcc') },
+      { at: 2.4, run: say((c) => `Four CPU hog threads saturate every core. Priority 30 preemption keeps the relay's worst case at ${fmt(c.d.ipc_lat_max_us, 1)} microseconds.`) }] },
+  { t0: 17, t1: 24, window: '0:17–0:24', tone: 'critical', title: 'Utility blackout: islanding in microseconds',
     text: (c) => (c.d.trip_count
-      ? `The utility is collapsing at −2.40 Hz/s. The instantaneous <b>${causeText(c.d.last_trip_cause)}</b> stage opened the PCC <b>${fmtUs(c.d.last_trip_us)}</b> after the sample, with the hogs still running. The EV bay was shed, and PV + BESS switched to grid-forming: the bus is back at <b>${fmt(c.d.bus_v_v, 1)} V / ${fmt(c.d.bus_f_hz, 2)} Hz</b> while the utility stays at ${fmt(c.d.voltage_v, 0)} V / ${fmt(c.d.frequency_hz, 2)} Hz.`
-      : 'The utility collapses: frequency falls at −2.40 Hz/s and voltage drops towards 182 V…'),
+      ? `Utility collapsing at −2.40 Hz/s: the <b>${causeText(c.d.last_trip_cause)}</b> stage tripped the PCC in <b>${fmtUs(c.d.last_trip_us)}</b> (${c.sim ? 'modelled' : 'ClockCycles()'}). EV load shed; PV + BESS form a <b>${fmt(c.d.bus_v_v, 1)} V / ${fmt(c.d.bus_f_hz, 2)} Hz</b> island while the utility sits at ${fmt(c.d.voltage_v, 0)} V. The hospital stays energized.`
+      : 'Utility blackout: 48.40 Hz, 182 V, −2.40 Hz/s…'),
     chips: (c) => [chipTrip(c), chipF(c), chipBus(c), ['EV bay', c.d.ev_load === 'SHED' ? 'SHED · 0 kW' : 'ON', c.d.ev_load === 'SHED' ? 'bad' : ''], ['Hospital', c.d.critical_load === 'SHED' ? 'LOST' : 'ENERGIZED', 'ok']],
-    cues: [{ at: 0, run: () => { $('[data-scn="3"]').click(); camera('pcc')(); } }, { at: 3.2, run: camera('hospital') }, { at: 7.5, run: camera('der') }] },
-  { t0: 35, t1: 45, window: '35–45 s', tone: 'sync', title: 'Utility restored: synchroscope phase-lock',
-    text: (c) => (c.d.pcc_breaker === 'CLOSED'
-      ? `<b>Phase locked, PCC re-closed.</b> The synchronizer slewed the inverter until Δθ < 2°, Δf < ${S().sync_df_hz} Hz and ΔV < ${S().sync_dv_v} V, then closed without a transient. The EV bay is back on.`
-      : `The utility returns. ${c.d.sync_state === 'SYNCING' && c.d.sync_ok ? 'The synchronizer is slewing the grid-forming inverter phase towards the utility' : 'The synchronizer is armed and waits until the utility holds steady for 100 ms'}: Δθ <b>${fmtSigned(c.d.dtheta_deg, 1)}°</b>, slip ${fmtSigned(c.d.sync_df_hz, 3)} Hz.`),
-    chips: (c) => [['Δθ', `${fmtSigned(c.d.dtheta_deg, 1)}°`, Math.abs(c.d.dtheta_deg) < S().sync_dtheta_deg ? 'ok' : 'warn'], ['Δf', `${fmtSigned(c.d.sync_df_hz, 3)} Hz`, Math.abs(c.d.sync_df_hz) < S().sync_df_hz ? 'ok' : 'warn'], ['ΔV', `${fmtSigned(c.d.sync_dv_v, 1)} V`, Math.abs(c.d.sync_dv_v) < S().sync_dv_v ? 'ok' : 'warn'], ['PCC', c.d.pcc_breaker === 'CLOSED' ? 'CLOSED' : 'OPEN', c.d.pcc_breaker === 'CLOSED' ? 'ok' : 'bad']],
-    cues: [{ at: 0, run: () => { setHogs(false); $('[data-scn="1"]').click(); camera('pcc')(); } }, { at: 1.2, run: () => doAction('sync_reclose') }, { at: 8.6, run: camera('overview') }] },
+    cues: [{ at: 0, run: () => { if (twin) twin.flyTo('pcc', 0.9); aiClick('[data-scn="3"]'); } },
+      { at: 1.4, run: say((c) => `Utility blackout. The PCC tripped in ${c.d.trip_count ? fmt(c.d.last_trip_us, 2) : 'a few'} microseconds. EV load shed. Solar and battery form a 230 volt, 50 hertz island, and the hospital stays energized.`) },
+      { at: 2.8, run: camera('hospital') }, { at: 5.0, run: camera('overview') }] },
+  { t0: 24, t1: 30, window: '0:24–0:30', tone: 'sync', title: 'Unsafe re-close blocked → synchroscope phase-lock',
+    text: (c) => (c.d.pcc_breaker === 'CLOSED' && c.d.reclose_count
+      ? `<b>Phase locked, PCC re-closed safely.</b> The synchronizer slewed the inverter until Δθ < 2°, Δf < ${S().sync_df_hz} Hz and ΔV < ${S().sync_dv_v} V.`
+      : `${c.lockout ? `<b>SYNC LOCKOUT: Δθ = ${fmtSigned(c.lockout.dtheta, 1)}° refused.</b> ` : 'Attempting an out-of-phase closure… '}Synchroscope: Δθ ${fmtSigned(c.d.dtheta_deg, 1)}°, slip ${fmtSigned(c.d.sync_df_hz, 3)} Hz.`),
+    chips: (c) => [['Δθ', `${fmtSigned(c.d.dtheta_deg, 1)}°`, Math.abs(c.d.dtheta_deg) < S().sync_dtheta_deg ? 'ok' : 'warn'], ['Δf', `${fmtSigned(c.d.sync_df_hz, 3)} Hz`, Math.abs(c.d.sync_df_hz) < S().sync_df_hz ? 'ok' : 'warn'], ['Lockouts', String(c.d.lockout_count ?? 0), c.d.lockout_count ? 'bad' : ''], ['PCC', c.d.pcc_breaker === 'CLOSED' ? 'CLOSED' : 'OPEN', c.d.pcc_breaker === 'CLOSED' ? 'ok' : 'bad']],
+    cues: [{ at: 0, run: async () => {
+        await aiClick('#synchro-hud [data-act="unsafe_reclose"]');     // refused: out of phase, utility dead
+        await wait(120);
+        app.fastRestore = true;
+        await aiClick('[data-scn="1"]');                               // utility restored
+        await aiClick('#synchro-hud [data-act="sync_reclose"]');       // synchronizer engaged
+      } },
+      { at: 0.9, run: say((c) => `Unsafe out-of-phase closure blocked${c.lockout ? ` at ${Math.round(Math.abs(c.lockout.dtheta))} degrees` : ''}.`) },
+      { at: 3.2, run: say('The synchroscope phase-locks the island, and the PCC re-closes safely. Built on QNX 8.') },
+      { at: 5.2, run: camera('overview') }] },
 ];
 
 function setHogs(on) {
@@ -813,39 +876,249 @@ function setHogs(on) {
 
 function demoReset() {
   closeInspector();
+  app.lastLockout = null;
   $('#custom-on').checked = false;
   if ($('#whatif-on').checked) { $('#whatif-on').checked = false; $('#whatif-on').dispatchEvent(new Event('change')); }
   sl('pv').value = CLEAR_PV; setOut('pv');
   setSliders(50, 230, 0);
+  if ($('#dock-left').classList.contains('collapsed')) $('#dock-left [data-collapse]').click();
+  $('#dock-left .dock-body').scrollTop = 0;
   if (app.source === 'sim') {
     sim.control('demo_reset');
     app.prev = null; app.histBaseline = null;
     view.reset();
-    events.add('INFO', 'Guided walkthrough started (simulator reset to grid-tied normal)', { source: 'SIM' });
+    events.add('INFO', '30 s judge demo started (simulator reset to grid-tied normal)', { source: 'SIM' });
   } else {
     control('scenario', { value: 1 }); control('pv', { value: CLEAR_PV }); setHogs(false);
     if (app.d && app.d.pcc_breaker !== 'CLOSED') doAction('sync_reclose');
-    events.add('INFO', 'Guided walkthrough started on the live QNX target', { source: 'LIVE' });
+    events.add('INFO', '30 s judge demo started on the live QNX target', { source: 'LIVE' });
   }
 }
 
 const demo = new GuidedDemo($('#demo-banner'), {
-  stages: DEMO_STAGES, total: 45, context: demoContext,
-  onStart: () => { app.islandSnap = null; document.body.classList.add('demo-on'); $('#demo-btn').classList.add('on'); $('#demo-btn span').textContent = 'Stop Demo'; setTimeout(updateFocusRect, 400); },
+  stages: DEMO_STAGES, total: 30, context: demoContext,
+  onStart: () => {
+    app.islandSnap = null;
+    document.body.classList.add('demo-on');
+    $('#demo-btn').classList.add('on'); $('#demo-btn span').textContent = 'Stop Demo';
+    setTimeout(updateFocusRect, 400);
+  },
   onStop: (finished) => {
+    app.fastRestore = false;
+    aiCursor.classList.remove('on');
+    if (!finished) voice.stop();
+    setHogs(false);
     document.body.classList.remove('demo-on');
-    $('#demo-btn').classList.remove('on'); $('#demo-btn span').textContent = finished ? 'Replay Demo' : 'Guided Demo';
-    if (!finished) setCamera('overview');
+    $('#demo-btn').classList.remove('on'); $('#demo-btn span').textContent = finished ? 'Replay Demo' : '30s Judge Demo';
+    if (app.mode === 'demo') setMode('free', { fly: !finished });
     setTimeout(updateFocusRect, 400);
   },
   summary: () => {
     const d = app.d || {};
     const isl = app.islandSnap;
-    return `Trip in <b>${d.trip_count ? fmtUs(d.last_trip_us) : '—'}</b> with four CPU hogs running.${isl ? ` PV + BESS held the bus at <b>${fmt(isl.v, 1)} V / ${fmt(isl.f, 2)} Hz</b> while the utility sat at ${fmt(isl.gv, 0)} V / ${fmt(isl.gf, 2)} Hz.` : ''} The PCC then re-closed phase-locked${d.reclose_count ? '' : ' (pending)'}. Click any asset to inspect it, or press <kbd>G</kbd> to replay.`;
+    return `Trip in <b>${d.trip_count ? fmtUs(d.last_trip_us) : '—'}</b>${d.simulated ? ' (modelled)' : ' (ClockCycles())'} with four CPU hogs running.${isl ? ` PV + BESS held the bus at <b>${fmt(isl.v, 1)} V / ${fmt(isl.f, 2)} Hz</b> while the utility sat at ${fmt(isl.gv, 0)} V / ${fmt(isl.gf, 2)} Hz.` : ''} ${app.lastLockout ? 'An out-of-phase closure was refused, then ' : ''}the PCC re-closed phase-locked${d.pcc_breaker === 'CLOSED' ? '' : ' (synchronizing)'}. Explore the twin freely, or press <kbd>G</kbd> to replay.`;
   },
 });
-function toggleDemo() { if (demo.running) demo.stop(); else demo.start(); }
+function toggleDemo() { if (demo.running) demo.stop(); else setMode('demo'); }
 $('#demo-btn').addEventListener('click', toggleDemo);
+
+// ---------------------------------------------------------------------------
+// Experiences: scroll story · free-roam sandbox · autonomous demo
+// ---------------------------------------------------------------------------
+// Scroll progress p in [0,1] (a virtual 500vh track); chapters sit at STOPS and
+// map onto the camera rail keyframes (u = i/4) with a smootherstep dwell.
+const STOPS = [0, 0.2, 0.45, 0.7, 1];
+const story = { target: 0, value: 0, lockUntil: 0, island: false, hogs: false, lastCh: -1 };
+const smoother = (x) => x * x * x * (x * (x * 6 - 15) + 10);
+function railU(p) {
+  for (let i = 0; i < STOPS.length - 1; i++) {
+    if (p <= STOPS[i + 1]) return (i + smoother((p - STOPS[i]) / (STOPS[i + 1] - STOPS[i]))) / 4;
+  }
+  return 1;
+}
+
+function setMode(m, { fly = true } = {}) {
+  const prev = app.mode;
+  app.mode = m;
+  document.body.classList.toggle('mode-story', m === 'story');
+  document.body.classList.toggle('mode-free', m !== 'story');
+  document.body.classList.toggle('mode-demo', m === 'demo');
+  $$('.mode-pills [data-xp]').forEach((b) => b.classList.toggle('on', b.dataset.xp === m));
+  if (m !== 'demo' && demo.running) demo.stop();
+  if (twin) twin.setControlsEnabled(m === 'free');
+  if (m === 'story') {
+    closeInspector();
+    story.value = story.target = Math.min(story.target, 0.96);
+    story.lockUntil = performance.now() + 1300;
+    if (twin) {
+      const u = railU(story.value);
+      const pos = twin.storyPos.getPoint(u); const tgt = twin.storyTgt.getPoint(u);
+      twin.flyToPose(pos, tgt, 1.2);
+    }
+  } else if (m === 'free') {
+    if (prev === 'story') { if (twin) twin.setHologram(0); }
+    if (fly && prev !== 'demo') setCamera('overview');
+  } else if (m === 'demo') {
+    if (twin) twin.setHologram(0);
+    demo.start();
+  }
+  setTimeout(updateFocusRect, 450);
+}
+$$('.mode-pills [data-xp]').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.xp === 'demo' && demo.running) { demo.stop(); return; }
+  setMode(b.dataset.xp);
+}));
+$('#cta-demo').addEventListener('click', () => setMode('demo'));
+$('#cta-explore').addEventListener('click', () => setMode('free'));
+$$('#story-rail [data-go]').forEach((b) => b.addEventListener('click', () => { story.target = STOPS[Number(b.dataset.go)]; }));
+
+function storyStep(dir) {
+  const i = STOPS.findIndex((x) => x > story.target + 0.01);
+  const cur = i < 0 ? STOPS.length - 1 : i - 1;
+  story.target = STOPS[Math.max(0, Math.min(STOPS.length - 1, cur + dir))];
+}
+// Wheel / touch drive the story in Story mode; in Free-Roam the same wheel zooms the camera.
+window.addEventListener('wheel', (e) => {
+  if (app.mode !== 'story' || e.target.closest('.modal, .popover')) return;
+  e.preventDefault();
+  const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+  story.target = Math.max(0, Math.min(1, story.target + px / (window.innerHeight * 4)));
+}, { passive: false });
+let touchY = null;
+window.addEventListener('touchstart', (e) => { if (app.mode === 'story') touchY = e.touches[0].clientY; }, { passive: true });
+window.addEventListener('touchmove', (e) => {
+  if (app.mode !== 'story' || touchY === null || e.target.closest('.modal, .popover, .dock')) return;
+  const y = e.touches[0].clientY;
+  story.target = Math.max(0, Math.min(1, story.target + (touchY - y) / (window.innerHeight * 3)));
+  touchY = y;
+  e.preventDefault();
+}, { passive: false });
+
+// Chapter-driven scenarios (simulator only, so a scroll never commands a real target)
+function storyScenarios(p) {
+  if (app.source !== 'sim' || demo.running) return;
+  const wantHogs = p > 0.33 && p < 0.58;
+  if (wantHogs !== story.hogs) { story.hogs = wantHogs; setHogs(wantHogs); }
+  if (p > 0.6 && !story.island && app.d && app.d.pcc_breaker === 'CLOSED') {
+    story.island = true;
+    $('[data-scn="3"]').click();
+  } else if (p < 0.55 && story.island) {
+    story.island = false;
+    app.fastRestore = true;
+    $('[data-scn="1"]').click();
+    app.fastRestore = false;
+    doAction('sync_reclose');
+  }
+}
+
+function storyTick(dt, now) {
+  if (app.mode !== 'story') return;
+  story.value += (story.target - story.value) * (1 - Math.exp(-dt * 5.5));     // damped, Lenis-style
+  const p = story.value;
+  if (twin && now > story.lockUntil) twin.setStoryPose(railU(p));
+  $('#rail-fill').style.transform = `scaleY(${p.toFixed(4)})`;
+  let active = -1;
+  $$('#story .story-card').forEach((card, i) => {
+    const d = Math.abs(p - STOPS[i]);
+    const vis = Math.max(0, 1 - d / 0.11);
+    card.style.opacity = vis.toFixed(3);
+    card.style.transform = window.innerWidth < 860 ? `translateY(${((p - STOPS[i]) * -160).toFixed(1)}px)` : `translateY(calc(-50% + ${((p - STOPS[i]) * -260).toFixed(1)}px))`;
+    card.style.visibility = vis > 0.001 ? 'visible' : 'hidden';
+    if (vis > 0.55) active = i;
+    card.classList.toggle('active', vis > 0.55);
+  });
+  $$('#story-rail [data-go]').forEach((b, i) => b.classList.toggle('on', i === active));
+  $('#scroll-hint').classList.toggle('gone', p > 0.04);
+  if (twin) twin.setHologram(Math.max(0, 1 - Math.abs(p - STOPS[2]) / 0.12));
+  if (active !== story.lastCh) { story.lastCh = active; setTimeout(updateFocusRect, 50); }
+  storyScenarios(p);
+  if (story.target >= 1 && p > 0.985) setMode('free', { fly: false });
+}
+
+// Live widgets inside the chapters (10 Hz)
+function renderStory(d, flow) {
+  if (app.mode !== 'story') return;
+  const c = demoContext();
+  const chip = (k, v, cls = '') => `<span class="dm-chip ${cls}"><small>${k}</small><b class="mono">${v}</b></span>`;
+  $('#hero-chips').innerHTML = chip('Utility', `${fmt(d.frequency_hz, 2)} Hz · ${fmt(d.voltage_v, 1)} V`)
+    + chip('Relay', `${d.relay_policy || 'SCHED_FIFO'} ${d.relay_priority ?? 30}`, 'ok')
+    + chip('Last trip', d.trip_count ? fmtUs(d.last_trip_us) : 'armed', d.trip_count ? 'ok' : '')
+    + chip('Source', d.simulated ? 'Browser simulator' : 'LIVE QNX QEMU', d.simulated ? 'warn' : 'ok');
+  const fifo = c.p999 === null || c.p999 === Infinity ? Math.max(1, d.ipc_lat_max_us || 5) : c.p999;
+  const rr = 4000;                                           // one 4 ms round-robin slice (what-if model)
+  const w = (us) => `${Math.max(2, Math.min(100, (Math.log10(us + 1) / Math.log10(rr + 1)) * 100)).toFixed(1)}%`;
+  $('#cmp').innerHTML = `
+    <div class="cmp-row bad"><span>Time-sharing scheduler under load<small>waits up to one 4 ms round-robin slice (what-if model)</small></span><i style="--w:${w(rr)}"></i><b class="mono">≈ ${rr.toLocaleString()} µs</b></div>
+    <div class="cmp-row ok"><span>QNX SCHED_FIFO 30 preemption<small>${d.simulated ? 'browser model of the relay' : 'measured on the QNX target'} · p99.9 per frame</small></span><i style="--w:${w(fifo)}"></i><b class="mono">${fmtP(c.p999)}</b></div>
+    <p class="small muted">Log scale. Switch on the <i>What-if: SCHED_OTHER 10</i> toggle in the sandbox to watch the difference live.</p>`;
+  $('#ipc-metrics').innerHTML = chip('p99.9 / frame', fmtP(c.p999), 'ok') + chip('max', `${fmt(d.ipc_lat_max_us, 1)} µs`, d.ipc_lat_max_us < c.budget ? 'ok' : 'bad')
+    + chip('CPU hogs', `${d.cpu_hogs || 0} running`, d.cpu_hogs ? 'warn' : '') + chip('frames', (d.frames_rx ?? 0).toLocaleString());
+  const open = d.pcc_breaker !== 'CLOSED';
+  $('#dualbus').innerHTML = `
+    <div class="bus-col util"><small>Utility 132 kV side</small><b class="mono">${fmt(d.voltage_v, 1)} V</b><b class="mono">${fmt(d.frequency_hz, 2)} Hz</b><span>${open ? 'faulted · isolated' : 'feeding the bus'}</span></div>
+    <div class="bus-pcc ${open ? 'open' : ''}"><i></i><span>PCC ${open ? 'OPEN' : 'CLOSED'}</span></div>
+    <div class="bus-col bus"><small>Microgrid 400 V bus</small><b class="mono">${fmt(d.bus_v_v, 1)} V</b><b class="mono">${fmt(d.bus_f_hz, 2)} Hz</b><span>${open ? 'PV + BESS grid-forming' : 'grid-tied'}</span></div>
+    <div class="bus-loads">${chip('Hospital', d.critical_load === 'SHED' ? 'LOST' : 'ENERGIZED', 'ok')}${chip('EV chargers', d.ev_load === 'SHED' ? 'SHED · 0 kW' : `${fmt(flow.ev.p, 0)} kW`, d.ev_load === 'SHED' ? 'bad' : '')}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Voiceover + QNX proof modal
+// ---------------------------------------------------------------------------
+function toggleVoice() {
+  if (!voice.supported) { toast('This browser has no speech synthesis', 'error'); return; }
+  voice.set(!voice.on);
+  const b = $('#voice-btn');
+  b.setAttribute('aria-pressed', String(voice.on));
+  b.title = voice.on ? 'AI voiceover on (browser speech synthesis)' : 'AI voiceover for the judge demo (off)';
+  if (voice.on) voice.say('Voiceover on.');
+}
+$('#voice-btn').addEventListener('click', toggleVoice);
+
+function closeProof() { $('#proof-modal').hidden = true; }
+$('#proof-close').addEventListener('click', closeProof);
+$('#proof-modal').addEventListener('click', (e) => { if (e.target.id === 'proof-modal') closeProof(); });
+$$('[data-proof-src]').forEach((b) => b.addEventListener('click', () => {
+  $(b.dataset.proofSrc === 'live' ? '#mode-live' : '#mode-sim').click();
+  setTimeout(renderProof, 1800);
+}));
+$('#proof-btn').addEventListener('click', () => { $('#proof-modal').hidden = false; renderProof(); });
+
+async function renderProof() {
+  const d = app.d || {};
+  const live = app.source === 'live';
+  $$('[data-proof-src]').forEach((b) => b.classList.toggle('on', (b.dataset.proofSrc === 'live') === live));
+  const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
+  $('#proof-live').innerHTML = `<table class="kv">
+    ${row('Data source', live ? '<span class="ok">LIVE · /dev/microgrid over SSH</span>' : '<span class="warn">Browser simulator (no QNX kernel)</span>')}
+    ${row('Relay scheduling', `${escapeHtml(d.relay_policy || '—')} priority ${d.relay_priority ?? '—'}`)}
+    ${row('Frames received', (d.frames_rx ?? 0).toLocaleString())}
+    ${row('Last trip', d.trip_count ? `${fmtUs(d.last_trip_us)} ${live ? '(ClockCycles())' : '(modelled)'}` : 'no trip yet')}
+    ${row('Per-frame max', `${fmt(d.ipc_lat_max_us, 2)} µs`)}
+    ${row('Protocol', `v${d.version ?? 2} · grid_state_t 320 B · magic MGS2`)}</table>`;
+  const out = $('#proof-out');
+  if (!live) {
+    $('#proof-when').textContent = '';
+    out.innerHTML = `<p class="proof-note">The simulator has no QNX kernel, so there is nothing to capture here. Switch to <b>LIVE QNX QEMU (SSH)</b> with <code>python dashboard\\server.py</code> running and this panel fills in with real output from the target:</p>
+      <pre>uname -a
+pidin -p protection_relay     # priority column shows 30f = SCHED_FIFO 30
+pidin -p grid_resmgr
+ls -l /dev/microgrid /dev/name/local
+pidin info                    # CPU model and clock (ClockCycles() rate)
+head -c 600 /dev/microgrid</pre>`;
+    return;
+  }
+  out.innerHTML = '<p class="proof-note">Running the proof commands on the target over SSH…</p>';
+  try {
+    const r = await bridge.proof();
+    const titles = { uname: 'uname -a', relay: 'pidin -p protection_relay', resmgr: 'pidin -p grid_resmgr', paths: 'ls -l /dev/microgrid /dev/name/local', cpu: 'pidin info', state: 'head -c 600 /dev/microgrid' };
+    $('#proof-when').textContent = `captured ${new Date(r.captured_at * 1000).toLocaleTimeString()}`;
+    out.innerHTML = Object.entries(titles).filter(([k]) => r.sections[k] !== undefined)
+      .map(([k, t]) => `<div class="proof-sec"><span class="mono">$ ${escapeHtml(t)}</span><pre>${escapeHtml(r.sections[k].trimEnd() || '(no output)')}</pre></div>`).join('');
+  } catch (e) {
+    out.innerHTML = `<p class="proof-note bad">Could not capture proof from the target: ${escapeHtml(e.message)}. Update <code>dashboard/server.py</code> to the latest version and restart it.</p>`;
+  }
+}
+
 
 // ---------------------------------------------------------------------------
 // Main loop: 60 FPS simulator, 10 Hz HUD, 5 Hz live polling
@@ -866,7 +1139,10 @@ async function pollLive() {
   else if (app.liveFailures > 0) renderSourceUi();
 }
 
+let loopPrev = performance.now();
 function loop(now) {
+  const ldt = Math.min(0.1, (now - loopPrev) / 1000); loopPrev = now;
+  storyTick(ldt, now);
   demo.tick();
   synchro.frame(now);
   if (app.source === 'sim') {
@@ -886,3 +1162,5 @@ if (bridge.pref !== 'sim') {
   probe(true).then((ok) => { if (!ok && bridge.pref === 'live') { switchSource('live'); } });
 }
 requestAnimationFrame(loop);
+
+setMode('story');

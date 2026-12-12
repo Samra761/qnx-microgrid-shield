@@ -399,6 +399,54 @@ def translate_control(body: dict) -> tuple[str, str, dict]:
 
 
 # --------------------------------------------------------------------------
+# Execution proof: a fixed, read-only command set run on the target
+# --------------------------------------------------------------------------
+PROOF_SCRIPT = (
+    "echo '##uname'; uname -a; "
+    "echo '##relay'; pidin -p protection_relay 2>&1; "
+    "echo '##resmgr'; pidin -p grid_resmgr 2>&1; "
+    "echo '##paths'; ls -l /dev/microgrid /dev/name/local 2>&1; "
+    "echo '##cpu'; pidin info 2>&1 | head -n 8; "
+    "echo '##state'; head -c 600 /dev/microgrid 2>&1; echo"
+)
+
+
+class Proof:
+    """Runs PROOF_SCRIPT over SSH (at most every 15 s) and splits it into sections."""
+
+    def __init__(self, ssh: Ssh) -> None:
+        self.ssh = ssh
+        self.lock = threading.Lock()
+        self.cached: dict | None = None
+        self.at = 0.0
+
+    def get(self) -> dict:
+        with self.lock:
+            if self.cached and time.time() - self.at < 15:
+                return self.cached
+            if not self.ssh.exe:
+                return {"ok": False, "error": "ssh client not found on this PC"}
+            try:
+                out = subprocess.run(self.ssh.cmd(PROOF_SCRIPT), capture_output=True, text=True,
+                                     timeout=12, creationflags=CREATE_NO_WINDOW)
+            except subprocess.TimeoutExpired:
+                return {"ok": False, "error": "target did not answer within 12 s"}
+            sections: dict[str, str] = {}
+            key = None
+            for line in out.stdout.splitlines():
+                if line.startswith("##"):
+                    key = line[2:].strip()
+                    sections[key] = ""
+                elif key:
+                    sections[key] += line + "\n"
+            if not sections:
+                return {"ok": False, "error": (out.stderr or "no output").strip()[:300]}
+            self.cached = {"ok": True, "captured_at": time.time(), "sections": sections}
+            self.at = time.time()
+            return self.cached
+
+
+# --------------------------------------------------------------------------
 # HTTP
 # --------------------------------------------------------------------------
 def host_only(value: str) -> str:
@@ -408,7 +456,7 @@ def host_only(value: str) -> str:
     return v.rsplit(":", 1)[0] if v.count(":") == 1 else v
 
 
-def make_handler(args, hub: Hub, injector: Injector, static_dir: Path):
+def make_handler(args, hub: Hub, injector: Injector, static_dir: Path, proof: "Proof | None" = None):
     allowed_origins = {o.rstrip("/") for o in args.allow_origin}
     allowed_hosts = LOOPBACK_NAMES | {h.lower() for h in args.allow_host} | {args.bind.lower()}
 
@@ -491,6 +539,14 @@ def make_handler(args, hub: Hub, injector: Injector, static_dir: Path):
                 v = hub.view(injector.status())
                 self._json({"ok": True, "bridge": "qnx-microgrid-shield", "version": BRIDGE_VERSION,
                             "live": v["live"], "injector": v["injector"]["state"]})
+            elif path == "/api/proof":
+                # system details: same-origin localhost UI, or an allowed origin with the token
+                if not self._cors_ok() or not ((self._is_loopback_host() and self._same_origin()) or self._token_ok()):
+                    self._json({"ok": False, "error": "bridge token required (X-Bridge-Token)"}, 401)
+                elif proof is None:
+                    self._json({"ok": False, "error": "proof endpoint disabled"}, 404)
+                else:
+                    self._json(proof.get())
             elif path.startswith("/api/"):
                 self._json({"ok": False, "error": "not found"}, 404)
             else:
@@ -616,7 +672,7 @@ def main() -> int:
     if args.injector == "start":
         threading.Thread(target=lambda: injector.send("status", "status"), daemon=True).start()
 
-    srv = ThreadingHTTPServer((args.bind, args.http_port), make_handler(args, hub, injector, static_dir))
+    srv = ThreadingHTTPServer((args.bind, args.http_port), make_handler(args, hub, injector, static_dir, Proof(ssh)))
     srv.daemon_threads = True
     log(f"3D digital twin on http://{'127.0.0.1' if args.bind == '0.0.0.0' else args.bind}:{args.http_port}/")
     log(f"target {args.user}@{args.host}:{args.port}  key={args.key or '(ssh default)'}  "

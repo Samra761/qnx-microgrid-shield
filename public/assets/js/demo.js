@@ -21,7 +21,7 @@ export class GuidedDemo {
         <div class="dm-segs" id="dm-segs">${o.stages.map((s, i) => `<button class="dm-seg" data-i="${i}" title="${escapeHtml(s.title)}"><i></i></button>`).join('')}</div>
         <span class="dm-clock mono" id="dm-clock"></span>
         <button class="dm-btn" id="dm-next" title="Next stage">Next ›</button>
-        <button class="dm-btn" id="dm-exit" title="Exit the walkthrough (Esc)">✕</button>
+        <button class="dm-btn exit" id="dm-exit" title="Exit the demo (Esc)">Exit Demo</button>
       </div>
       <h2 id="dm-title"></h2>
       <p id="dm-text"></p>
@@ -46,7 +46,11 @@ export class GuidedDemo {
   }
 
   stop(finished = false) {
-    if (!this.running && !finished) return;
+    if (!this.running && !finished) {               // e.g. "Exit" on the completion card
+      this.root.classList.remove('on');
+      setTimeout(() => { if (!this.running) this.root.hidden = true; }, 350);
+      return;
+    }
     this.running = false;
     this.o.onStop?.(finished);
     if (finished) {
