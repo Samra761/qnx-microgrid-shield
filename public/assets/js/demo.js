@@ -37,6 +37,7 @@ export class GuidedDemo {
     root.innerHTML = `
       <div class="dm-top">
         <span class="dm-kicker" id="dm-kicker"></span>
+        <span class="dm-voice" id="dm-voice" aria-hidden="true" title="Narrating"><i></i><i></i><i></i><i></i></span>
         <span class="dm-clock mono" id="dm-clock"></span>
         <button class="dm-btn" id="dm-next" title="Next stage">Next ›</button>
         <button class="dm-btn exit" id="dm-exit" title="Exit the demo (Esc)" aria-label="Exit demo">✕</button>
@@ -45,8 +46,7 @@ export class GuidedDemo {
       <h2 id="dm-title"></h2>
       <div class="dm-focus" id="dm-focus"></div>
       <p id="dm-text"></p>
-      <div class="dm-chips" id="dm-chips"></div>
-      <div class="dm-voice" id="dm-voice" aria-hidden="true"><i></i><i></i><i></i><i></i><span>narrating</span></div>`;
+      <div class="dm-chips" id="dm-chips"></div>`;
     this.$ = (id) => root.querySelector(id);
     this.$('#dm-exit').addEventListener('click', () => this.stop());
     this.$('#dm-next').addEventListener('click', () => {
@@ -174,8 +174,12 @@ export class GuidedDemo {
     if (!this.running || this.stageIdx < 0) return;
     const st = this.o.stages[this.stageIdx];
     const ctx = this.o.context();
-    const chips = st.chips(ctx);
-    const [head, ...rest] = chips;
+    const chips = st.chips(ctx).filter(Boolean);
+    // headline = first metric that already has a value (never a bare "—")
+    let hi = chips.findIndex((c) => !/^[\s—–-]*$/.test(String(c[1])));
+    if (hi < 0) hi = 0;
+    const head = chips[hi];
+    const rest = chips.filter((_, i) => i !== hi);
     this.$('#dm-text').innerHTML = st.text(ctx);
     this.$('#dm-focus').innerHTML = head
       ? `<small>${escapeHtml(head[0])}</small><b class="mono ${head[2] || ''}">${escapeHtml(head[1])}</b>` : '';

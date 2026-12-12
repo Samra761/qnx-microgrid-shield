@@ -51,7 +51,7 @@ export class Bridge {
     try {
       const res = await fetch(this.url('/api/proof'), { cache: 'no-store', signal: ctl.signal, headers: this.headers(false) });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      if (!res.ok || !body.ok) throw new Error(body.error ? `${body.error} (HTTP ${res.status})` : `HTTP ${res.status}`);
       return body;
     } finally {
       clearTimeout(timer);

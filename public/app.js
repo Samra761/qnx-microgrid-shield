@@ -541,6 +541,7 @@ function detectEvents(d, p, flow) {
       info: { trip_no: d.trip_count, causes: causeText(d.last_trip_cause), trip_us: d.last_trip_us, clearing_ms: d.last_clearing_ms || 0 } });
     if (twin) twin.trigger('trip');
     if (twin && demo.running) twin.slowMo(0.3, 0.8);
+    lockoutFlash();                                   // red screen-edge flash on every fault trip
     sound.snap();
   }
   if (d.protection === 'WARNING' && p.protection === 'NORMAL') {
@@ -642,6 +643,10 @@ function render(d, flow) {
   $('#state-pill').dataset.kind = kind;
   $('#state-pill').title = detail;
   document.body.classList.toggle('islanded', d.pcc_breaker !== 'CLOSED');
+  // red pulsing screen-edge alarm while islanded after a fault, amber while alarming / synchronizing
+  const tripped = d.protection === 'TRIPPED';
+  document.body.classList.toggle('alarm-trip', tripped && d.sync_state !== 'SYNCING');
+  document.body.classList.toggle('alarm-warn', d.protection === 'WARNING' || (tripped && d.sync_state === 'SYNCING'));
   $('#state-text').textContent = text;
   $('#hdr-latency').textContent = d.trip_count ? fmtUs(d.last_trip_us) : '— µs';
   const bud = $('#hdr-budget');
@@ -1039,6 +1044,12 @@ const demo = new GuidedDemo($('#demo-banner'), {
   // demo: the one moment the browser lets us start speech + Web Audio
   onBeforeStart: () => {
     if (app.mode !== 'demo') setMode('demo', { start: false });
+    // LIVE selected but the bridge is not delivering fresh frames: commands would go
+    // nowhere and nothing would trip, so run this demo on the simulator instead.
+    if (app.source === 'live' && (app.liveFailures > 0 || !app.lastLiveOk || performance.now() - app.lastLiveOk > 2500)) {
+      app.demoFellBack = true;
+      switchSource('sim', `Live QNX target not answering${app.liveError ? ` (${app.liveError})` : ''}: running the demo on the simulator`);
+    }
     if (audioPref.on) enableAudio();
     voice.stop(false);
   },
@@ -1055,6 +1066,7 @@ const demo = new GuidedDemo($('#demo-banner'), {
   isSpeaking: () => voice.speaking,
   onStop: (finished) => {
     app.fastRestore = false;
+    if (app.demoFellBack) { app.demoFellBack = false; if (bridge.pref !== 'sim') probe(true); }   // back to LIVE once it answers
     aiCursor.classList.remove('on');
     if (!finished) voice.stop();
     setHogs(false);
@@ -1270,7 +1282,14 @@ head -c 600 /dev/microgrid</pre>`;
     out.innerHTML = Object.entries(titles).filter(([k]) => r.sections[k] !== undefined)
       .map(([k, t]) => `<div class="proof-sec"><span class="mono">$ ${escapeHtml(t)}</span><pre>${escapeHtml(r.sections[k].trimEnd() || '(no output)')}</pre></div>`).join('');
   } catch (e) {
-    out.innerHTML = `<p class="proof-note bad">Could not capture proof from the target: ${escapeHtml(e.message)}. Update <code>dashboard/server.py</code> to the latest version and restart it.</p>`;
+    const missing = /404/.test(e.message);
+    out.innerHTML = missing
+      ? `<p class="proof-note bad">The bridge answered, but it has no <code>/api/proof</code> endpoint.</p>
+        <p class="proof-note">Either the running <code>server.py</code> is an older copy, or the bridge URL (⚙ in the bottom dock) points at something else${ON_VERCEL && !bridge.base ? ' (it is empty, so the request went to Vercel)' : ''}. On the Windows host:</p>
+        <pre>git pull
+python dashboard\\server.py --allow-origin https://qnx-microgrid-shield.vercel.app</pre>
+        <p class="proof-note">Live telemetry (left) is unaffected; only the command capture needs the newer bridge.</p>`
+      : `<p class="proof-note bad">Could not capture proof from the target: ${escapeHtml(e.message)}.</p><p class="proof-note">Check that <code>dashboard/server.py</code> is running and that the bridge token in ⚙ matches the one it printed.</p>`;
   }
 }
 
@@ -1284,7 +1303,7 @@ async function pollLive() {
   app.lastFetch = performance.now();
   try {
     const body = await bridge.telemetry(2500);
-    if (body.live && body.data) { app.liveFailures = 0; app.liveError = ''; ingest(body.data, 'LIVE'); }
+    if (body.live && body.data) { app.liveFailures = 0; app.liveError = ''; app.lastLiveOk = performance.now(); ingest(body.data, 'LIVE'); }
     else { app.liveFailures += 1; app.liveError = body.error || 'QNX target offline'; }
   } catch (e) {
     app.liveFailures += 1;

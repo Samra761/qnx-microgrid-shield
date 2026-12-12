@@ -922,3 +922,47 @@ body.mode-story .gh-corner { opacity: .85; }
 @media (max-width: 1280px) { .gh-corner { width: 40px; padding: 0; justify-content: center; } .gh-corner span { display: none; } }
 @media (max-width: 1060px) { .gh-corner { display: none; } }
 .dock .dock-head h2 { letter-spacing: .07em; }
+
+/* ---- v3.2 · red alarm effect ------------------------------------------------ */
+/* pulsing red screen edges while the hospital is islanded after a fault trip,
+   amber while the relay alarms or the synchronizer slews the island */
+.alarm-glow { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .5s ease;
+  box-shadow: inset 0 0 0 2px rgba(239,68,68,.85), inset 0 0 120px rgba(239,68,68,.42), inset 0 0 320px rgba(239,68,68,.18); }
+body.alarm-trip .alarm-glow { opacity: 1; animation: alarmPulse 1.05s ease-in-out infinite; }
+body.alarm-warn .alarm-glow { opacity: .8; animation: alarmPulse 1.8s ease-in-out infinite;
+  box-shadow: inset 0 0 0 2px rgba(245,158,11,.7), inset 0 0 110px rgba(245,158,11,.3), inset 0 0 280px rgba(245,158,11,.12); }
+@keyframes alarmPulse { 0%, 100% { opacity: 1; } 50% { opacity: .38; } }
+body.alarm-trip .vignette { background: radial-gradient(ellipse at center, transparent 52%, rgba(70,6,10,.55) 100%); }
+body.alarm-trip .state-pill[data-kind="critical"] { box-shadow: 0 0 22px rgba(239,68,68,.55); }
+body.mode-story .alarm-glow { opacity: 0 !important; animation: none; }
+@media (prefers-reduced-motion: reduce) { body.alarm-trip .alarm-glow, body.alarm-warn .alarm-glow { animation: none !important; } }
+
+/* ---- v3.2 · demo callout tidy-up -------------------------------------------- */
+.demo-banner { width: min(420px, calc(50vw - 24px)); padding: 13px 15px 13px; }
+.demo-banner h2 { font-size: 14.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.demo-banner .dm-top .dm-voice { position: static; display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; opacity: 0; transition: opacity .25s; color: var(--emerald); }
+.demo-banner.speaking:not(.done) .dm-top .dm-voice { opacity: 1; }
+.dm-focus { margin: 4px 0 8px; padding: 8px 11px; border-radius: 11px; background: rgba(255,255,255,.035); border: 1px solid var(--line);
+  justify-content: space-between; align-items: center; }
+.dm-focus b { font-size: 22px; }
+.demo-banner p { color: #b4c0d8; }
+.demo-banner .dm-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+.demo-banner .dm-chip { min-width: 0; }
+.demo-banner .dm-chip b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.demo-banner[data-tone="critical"] .dm-focus { border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.08); }
+.demo-banner[data-tone="warning"] .dm-focus { border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.06); }
+.demo-banner[data-tone="sync"] .dm-focus { border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.06); }
+
+/* ---- v3.2 · QNX proof modal: stacked, left-aligned architecture rows -------- */
+.proof-card { padding: 4px 22px 22px; }
+.proof-arch, .proof-arch tbody, .proof-arch tr { display: block; width: 100%; }
+.proof-arch tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.proof-arch th, .proof-arch td { display: block; text-align: left; border: 0; padding: 0; }
+.proof-arch th { margin-bottom: 5px; font-size: 12.5px; }
+.proof-arch td { font-family: var(--sans); line-height: 1.75; }
+.proof-arch td code { white-space: nowrap; }
+.proof-grid > section:last-child { border-left: 1px solid var(--line); padding-left: 20px; }
+.proof-live .kv td { white-space: nowrap; }
+@media (max-width: 860px) { .proof-grid > section:last-child { border-left: 0; padding-left: 0; } }
+.demo-banner .dm-chip b { white-space: normal; overflow: visible; text-overflow: clip; font-size: 11px; line-height: 1.3; }
+.alarm-glow { box-shadow: inset 0 0 0 3px rgba(239,68,68,.9), inset 0 0 150px rgba(239,68,68,.5), inset 0 0 360px rgba(239,68,68,.22); }
