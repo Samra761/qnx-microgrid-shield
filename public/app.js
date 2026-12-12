@@ -1109,6 +1109,9 @@ function setMode(m, { fly = true, start = true } = {}) {
   $$('[data-xp]').forEach((b) => b.classList.toggle('on', b.dataset.xp === m));
   if (m === 'story') $$('.cam-pills [data-cam]').forEach((b) => b.classList.remove('on'));
   if (m !== 'demo' && demo.running) demo.stop();
+  if (m !== 'story') {             // story cards keep an inline visibility: hide them so they stop catching clicks
+    $$('#story .story-card').forEach((c) => { c.style.visibility = 'hidden'; c.classList.remove('active'); });
+  }
   if (twin) twin.setControlsEnabled(m === 'free');
   if (m === 'story') {
     closeInspector();

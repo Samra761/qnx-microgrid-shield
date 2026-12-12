@@ -979,3 +979,6 @@ body.mode-story .alarm-glow { opacity: 0 !important; animation: none; }
 .dock-right .ev-tools .btn.tiny { padding: 3px 7px; font-size: 10px; }
 .dock-right .chip[data-filter] { padding: 3px 7px; }
 .dock-right .ev-head { flex-wrap: wrap; row-gap: 6px; }
+
+/* ---- v3.4 · story overlay must never catch clicks outside Story mode -------- */
+body:not(.mode-story) .story, body:not(.mode-story) .story-card, body:not(.mode-story) .story-rail { visibility: hidden !important; pointer-events: none !important; }
