@@ -1284,7 +1284,7 @@ function drawHist() {
 window.addEventListener('resize', debounce(drawHist, 150));
 
 // Slide-style paging: one wheel flick = one full screen (touch and keys use CSS scroll-snap)
-const SNAP_SEL = '#explore, #dashboard, #dash-data, #proof, #results, #faq';
+const SNAP_SEL = '#overview, .step, #explore, #dashboard, #dash-data, #proof, #results, #faq';
 const pager = { lockUntil: 0, acc: 0, accAt: 0 };
 function canScrollInside(el, dy) {
   for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
@@ -1295,42 +1295,77 @@ function canScrollInside(el, dy) {
   return false;
 }
 function pageTo(dir) {
-  const y = window.scrollY; const H = window.innerHeight;
-  const tops = $$(SNAP_SEL).map((el) => Math.round(el.getBoundingClientRect().top + y));
+  // while a slide is still gliding, count from where it is heading
+  const gliding = performance.now() - (pager.lastAt || 0) < 1400 && Math.abs(window.scrollY - pager.lastTarget) > 4;
+  const y = gliding ? pager.lastTarget : window.scrollY; const H = window.innerHeight;
+  const go = (top) => { pager.lastTarget = Math.round(top); pager.lastAt = performance.now(); window.scrollTo({ top, behavior: 'smooth' }); };
+  const tops = $$(SNAP_SEL).map((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
   const maxY = document.documentElement.scrollHeight - H;
   // inside a section taller than the screen: move within it first
-  const cur = $$(SNAP_SEL).find((el) => { const r = el.getBoundingClientRect(); return r.top <= 2 && r.bottom > 2; });
+  const cur = gliding ? null : $$(SNAP_SEL).find((el) => { const r = el.getBoundingClientRect(); return r.top <= 2 && r.bottom > 2; });
   if (cur) {
     const r = cur.getBoundingClientRect();
-    if (dir > 0 && r.bottom > H + 4) { window.scrollTo({ top: y + Math.min(H * 0.85, r.bottom - H), behavior: 'smooth' }); return; }
-    if (dir < 0 && r.top < -4) { window.scrollTo({ top: y + Math.max(-H * 0.85, r.top), behavior: 'smooth' }); return; }
+    if (dir > 0 && r.bottom > H + 4) { go(y + Math.min(H * 0.85, r.bottom - H)); return; }
+    if (dir < 0 && r.top < -4) { go(y + Math.max(-H * 0.85, r.top)); return; }
   }
   const target = dir > 0 ? tops.find((t) => t > y + 4) : [...tops].reverse().find((t) => t < y - 4);
   if (target === undefined && dir < 0) return;
-  window.scrollTo({ top: target === undefined ? maxY : Math.min(target, maxY), behavior: 'smooth' });
+  go(target === undefined ? maxY : Math.min(target, maxY));
 }
+function pageStep(dir) {
+  const now = performance.now();
+  if (now < pager.lockUntil || demo.running) return;
+  pager.lockUntil = now + 800;
+  pageTo(dir);
+}
+
+// Keys: one press, one screen (form fields keep their own keys)
+window.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input, select, textarea, [contenteditable]')) return;
+  const down = ['ArrowDown', 'PageDown', ' '].includes(e.key) && !e.shiftKey;
+  const up = ['ArrowUp', 'PageUp'].includes(e.key) || (e.key === ' ' && e.shiftKey);
+  if (!down && !up) return;
+  if (e.target.closest('button, summary, a') && e.key === ' ') return;     // space still presses buttons
+  e.preventDefault();
+  pageStep(down ? 1 : -1);
+});
+
+// Right-edge navigator: up / one dot per screen / down
+const RAIL_LABELS = ['Overview', 'Normal operation', 'Grid fails', 'Relay trips', 'Hospital keeps power', 'Safe reconnect', 'Digital twin', 'Dashboard', 'Live data', 'QNX proof', 'Results', 'FAQ'];
+const rail = document.createElement('nav');
+rail.className = 'slide-rail'; rail.setAttribute('aria-label', 'Screens');
+rail.innerHTML = `<button class="sr-arrow" data-dir="-1" aria-label="Previous screen"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+  <div class="sr-dots">${$$(SNAP_SEL).map((_, i) => `<button class="sr-dot" data-i="${i}" aria-label="${RAIL_LABELS[i] || `Screen ${i + 1}`}"><span>${RAIL_LABELS[i] || ''}</span></button>`).join('')}</div>
+  <button class="sr-arrow" data-dir="1" aria-label="Next screen"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>`;
+document.body.appendChild(rail);
+rail.querySelectorAll('.sr-arrow').forEach((b) => b.addEventListener('click', () => pageStep(Number(b.dataset.dir))));
+rail.querySelectorAll('.sr-dot').forEach((b) => b.addEventListener('click', () => {
+  const el = $$(SNAP_SEL)[Number(b.dataset.i)];
+  window.scrollTo({ top: Math.round(el.getBoundingClientRect().top + window.scrollY), behavior: 'smooth' });
+}));
+function updateRail() {
+  const els = $$(SNAP_SEL); const mid = window.innerHeight * 0.5;
+  let cur = 0;
+  els.forEach((el, i) => { if (el.getBoundingClientRect().top <= mid) cur = i; });
+  rail.querySelectorAll('.sr-dot').forEach((d, i) => d.classList.toggle('on', i === cur));
+  rail.querySelector('[data-dir="-1"]').disabled = cur === 0 && window.scrollY < 4;
+  rail.querySelector('[data-dir="1"]').disabled = window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 4;
+}
+window.addEventListener('scroll', updateRail, { passive: true });
+updateRail();
 window.addEventListener('wheel', (e) => {
   if (e.ctrlKey || e.defaultPrevented || demo.running) return;
   if (e.target.closest('.popover, .modal, .inspector, select')) return;
   const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
   if (Math.abs(dy) < Math.abs(e.deltaX) || canScrollInside(e.target, dy)) return;
-  // the opening screen and "How it works" scroll freely; screens snap from the digital twin on
-  const twinTop = Math.round($('#explore').getBoundingClientRect().top + window.scrollY);
-  if (window.scrollY < twinTop - 4 || (dy < 0 && window.scrollY <= twinTop + 4)) {
-    if (dy < 0 && Math.abs(window.scrollY - twinTop) <= 4) {     // leaving the twin upwards: back into the steps
-      e.preventDefault();
-      if (performance.now() > pager.lockUntil) { window.scrollTo({ top: twinTop - window.innerHeight, behavior: 'smooth' }); pager.lockUntil = performance.now() + 900; }
-    }
-    return;
-  }
   e.preventDefault();
   const now = performance.now();
-  if (now < pager.lockUntil) return;
+  if (now < pager.lockUntil) { pager.lockUntil = Math.max(pager.lockUntil, now + 160); return; }   // swallow trackpad momentum
   if (now - pager.accAt > 250) pager.acc = 0;
   pager.acc += dy; pager.accAt = now;
   if (Math.abs(pager.acc) < 25) return;
   pageTo(Math.sign(pager.acc));
-  pager.acc = 0; pager.lockUntil = now + 900;                 // one flick, one slide (ignores trackpad momentum)
+  pager.acc = 0; pager.lockUntil = now + 800;                 // one flick, one slide (ignores trackpad momentum)
 }, { passive: false });
 
 // ---------------------------------------------------------------------------

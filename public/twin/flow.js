@@ -74,11 +74,15 @@ export class FlowNetwork {
     for (const p of this.paths) {
       p.color.lerp(p.target, Math.min(1, dt * 4));
       const mag = Math.abs(p.kw);
-      const dir = Math.sign(p.kw);
       const flowing = mag >= 0.5 && p.alive > 0.01;
+      // an energized line with ~0 kW still carries voltage: keep a slow, dim pulse
+      // instead of freezing (dark only when the line is dead)
+      const idle = !flowing && p.alive > 0.01;
+      if (flowing) p.lastDir = Math.sign(p.kw);
+      const dir = flowing ? Math.sign(p.kw) : (p.lastDir || 1);
 
       // travelling wave: crests per second ~ load, scaled by grid frequency
-      const crestRate = flowing ? (0.45 + Math.min(mag, 400) / 140) * freqFactor : 0;
+      const crestRate = flowing ? (0.45 + Math.min(mag, 400) / 140) * freqFactor : idle ? 0.3 * freqFactor : 0;
       p.wavePhase = (p.wavePhase + dir * crestRate * dt + 1000) % 1;
       const targetGlow = p.alive > 0.01 ? (flowing ? 0.35 + Math.min(1, mag / 160) * 0.9 : 0.12) * p.alive : 0;
       p.glow += (targetGlow - p.glow) * Math.min(1, dt * 6);
@@ -91,7 +95,7 @@ export class FlowNetwork {
       p.tubeMesh.visible = p.glow > 0.005;
 
       // packets
-      const speed = flowing ? (2.5 + Math.min(mag, 400) * 0.05) * freqFactor : 0;   // world units / s
+      const speed = flowing ? (2.5 + Math.min(mag, 400) * 0.05) * freqFactor : idle ? 1.6 * freqFactor : 0;   // world units / s
       p.phase = (p.phase + (dir * speed * dt) / p.len + 1) % 1;
       for (let i = 0; i < p.n; i++) {
         const uu = (p.phase + i / p.n) % 1;
@@ -101,9 +105,9 @@ export class FlowNetwork {
         tmp.copy(p.lut[i0]).lerp(p.lut[i1], f - i0);
         pos[k * 3] = tmp.x; pos[k * 3 + 1] = tmp.y; pos[k * 3 + 2] = tmp.z;
         const edge = Math.min(1, uu * 8, (1 - uu) * 8);
-        const b = flowing ? p.alive * edge : 0;
+        const b = flowing ? p.alive * edge : idle ? p.alive * edge * 0.45 : 0;
         col[k * 3] = p.color.r * b; col[k * 3 + 1] = p.color.g * b; col[k * 3 + 2] = p.color.b * b;
-        siz[k] = flowing ? p.size * (0.7 + 0.3 * Math.min(1, mag / 150)) : 0;
+        siz[k] = flowing ? p.size * (0.7 + 0.3 * Math.min(1, mag / 150)) : idle ? p.size * 0.6 : 0;
         k++;
       }
     }

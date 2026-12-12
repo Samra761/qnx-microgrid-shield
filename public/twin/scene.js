@@ -103,7 +103,9 @@ export class Twin {
   // -------------------------------------------------------------------------
   initRenderer() {
     const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    // sharp on high-DPI screens; trackFps() lowers it only while frames are actually dropping
+    this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    this.pixelRatio = this.maxPixelRatio;
     r.setPixelRatio(this.pixelRatio);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = EXPOSURE.default;          // adjustable from the Controls drawer
@@ -182,7 +184,9 @@ export class Twin {
 
   initPost() {
     const size = new THREE.Vector2(1, 1);
-    this.composer = new EffectComposer(this.renderer);
+    // multisampled HDR target: the renderer's own antialias does not apply inside the composer
+    const msaa = 4;                                   // three r170 is WebGL2-only
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: msaa }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.outline = new OutlinePass(size, this.scene, this.camera);
     this.outline.edgeStrength = 4.0;
@@ -784,10 +788,21 @@ export class Twin {
     if (f.acc >= 1) {
       const fps = f.frames / f.acc;
       this.onFps(fps);
-      f.low = fps < 26 ? f.low + 1 : 0;
-      if (f.low >= 3 && this.renderer.getPixelRatio() > 1) {           // adaptive quality
-        this.renderer.setPixelRatio(1);
+      f.low = fps < 40 ? f.low + 1 : 0;
+      f.high = fps > 55 ? (f.high || 0) + 1 : 0;
+      const pr = this.renderer.getPixelRatio();
+      if (f.high >= 4 && pr < this.maxPixelRatio - 0.01 && !f.capped) {   // smooth again: sharpen back up
+        this.renderer.setPixelRatio(Math.min(this.maxPixelRatio, pr + 0.25));
         this.resize();
+        f.high = 0;
+      } else if (f.low >= 2 && pr > 1.01) {                                 // adaptive quality, one notch at a time
+        this.renderer.setPixelRatio(Math.max(1, pr - 0.25));
+        this.resize();
+        f.low = 0; f.drops = (f.drops || 0) + 1;
+        if (f.drops >= 6) f.capped = true;                                  // stop see-sawing on weak GPUs
+      } else if (f.low >= 3 && this.composer.renderTarget1.samples > 0) {
+        this.composer.renderTarget1.samples = 0; this.composer.renderTarget2.samples = 0;
+        this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose();
         f.low = 0;
       } else if (f.low >= 3 && this.renderer.shadowMap.enabled) {
         this.renderer.shadowMap.enabled = false;
