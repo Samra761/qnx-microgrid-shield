@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>QNX Microgrid Shield · 3D Digital Twin &amp; Real-Time SCADA</title>
+<title>QNX Microgrid Shield · Hospital microgrid protection on QNX OS 8.0</title>
 <meta name="description" content="3D WebGL digital twin and real-time SCADA control center for a QNX OS 8.0 microgrid islanding relay: SCHED_FIFO 30, /dev/microgrid resource manager, ClockCycles() microsecond trip latency.">
 <meta name="theme-color" content="#040711">
 <meta property="og:title" content="QNX Microgrid Shield: 3D Digital Twin">
@@ -12,135 +12,199 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/styles.css?v=7">
+<link rel="stylesheet" href="/styles.css?v=8">
+<link rel="stylesheet" href="/site.css?v=1">
 <script type="importmap">{"imports":{"three":"/vendor/three-r170/build/three.module.js","three/addons/":"/vendor/three-r170/examples/jsm/"}}</script>
 <link rel="modulepreload" href="/vendor/three-r170/build/three.module.js">
-<script type="module" src="/app.js?v=9"></script>
+<script type="module" src="/app.js?v=10"></script>
 </head>
 <body>
-<div class="twin" id="twin" aria-label="3D digital twin of the hospital microgrid substation" role="img"></div>
+<div class="twin" id="twin" aria-label="3D digital twin of the hospital microgrid" role="img"></div>
 <div class="vignette" aria-hidden="true"></div>
 <div class="lockout-flash" id="lockout-flash" aria-hidden="true"></div>
 <div class="alarm-glow" id="alarm-glow" aria-hidden="true"></div>
-
 <div class="loader" id="loader" role="status">
   <div class="loader-ring"></div>
-  <p id="loader-text">Initializing digital twin…</p>
+  <p id="loader-text">Loading the digital twin…</p>
 </div>
 
-<!-- Slim top bar (48 px) --------------------------------------------------->
-<header class="hud-top glass">
-  <div class="brand">
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7L16 2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m17.5 8-6 9h4.5l-1.5 7 6-9H16l1.5-7Z" fill="currentColor"/></svg>
-    <h1>QNX MICROGRID SHIELD</h1>
+<!-- Navigation -->
+<header class="nav" id="nav">
+  <a class="brand" href="#overview" aria-label="QNX Microgrid Shield, back to top"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7L16 2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m17.5 8-6 9h4.5l-1.5 7 6-9H16l1.5-7Z" fill="currentColor"/></svg><span>QNX Microgrid Shield</span></a>
+  <nav class="nav-links" id="nav-links" aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#explore">Digital twin</a>
+    <a href="#dashboard">Dashboard</a>
+    <a href="#proof">QNX proof</a>
+    <a href="#results">Results</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="nav-right">
+    <span class="state-pill" id="state-pill" data-kind="good" title=""><i></i><span id="state-text">CONNECTING</span></span>
+    <button class="icon-btn nav-voice" id="voice-btn" aria-pressed="false" aria-label="Narration and sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="s-off" d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span id="voice-label" class="sr-only">Sound off</span></button>
+    <button class="btn-primary" id="demo-btn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z" fill="currentColor"/></svg><span>Play demo</span></button>
+    <a class="icon-btn" href="https://github.com/Samra761/qnx-microgrid-shield" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
+    <button class="icon-btn nav-menu" id="nav-menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   </div>
-  <span class="chip rt" title="protection_relay runs SCHED_FIFO at priority 30 on a fixed-priority channel (QNX Neutrino 8.0)"><i></i><span id="sched-badge">QNX 8.0 · FIFO 30</span></span>
-  <span class="state-pill" id="state-pill" data-kind="good" title=""><i></i><span id="state-text">CONNECTING</span></span>
-  <span class="latency" title="Sample → breaker command, measured with ClockCycles() on the QNX target (modelled in the simulator)">
-    <span class="lbl">Trip:</span>
-    <span class="val mono" id="hdr-latency">— µs</span>
-    <span class="budget" id="hdr-budget"></span>
-  </span>
-  <div class="spacer"></div>
-  <button class="demo-btn" id="demo-btn" title="30-second autonomous judge demo with voice narration (G)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z" fill="currentColor"/></svg><span>30s Judge Demo</span></button>
-  <button class="tog-btn" id="ctl-btn" aria-pressed="false" aria-controls="dock-left" title="Fault &amp; RTOS controls">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Controls</span>
-  </button>
-  <button class="tog-btn" id="tel-btn" aria-pressed="false" aria-controls="dock-right" title="Oscillography &amp; protection events">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h3.5l2.5-6 4 11 3-8 1.6 3H21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Telemetry</span>
-  </button>
-  <button class="tog-btn icon" id="voice-btn" aria-pressed="false" title="Voice &amp; audio: narration, 50 Hz hum and ambient pad" aria-label="Voice and audio">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="s-off" d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span id="voice-label">Voice Off</span>
-  </button>
-  <button class="tog-btn icon proof" id="proof-btn" title="QNX 8.0 architecture and execution proof" aria-haspopup="dialog" aria-label="QNX proof">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4 6v6c0 5 3.4 8.4 8 9.4 4.6-1 8-4.4 8-9.4V6l-8-3.2Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8.4 12 2.5 2.5 4.8-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>QNX Proof</span>
-  </button>
 </header>
 
-<!-- Scroll story ------------------------------------------------------------>
-<section class="story" id="story" aria-label="Story: how the QNX microgrid shield works">
-  <div class="story-card hero" data-ch="0">
-    <span class="kicker">QNX Global Hackathon 2026 · Robotics &amp; Medical</span>
-    <h1 class="kinetic"><span>A hospital microgrid</span> <span>that islands</span> <span class="grad">in microseconds.</span></h1>
-    <p>A deterministic IEEE 1547-style protection relay running on <b>QNX Neutrino 8.0</b>. When the utility collapses it opens the point of common coupling, sheds the EV chargers and keeps life-safety loads on solar and batteries.</p>
-    <div class="hero-chips" id="hero-chips"></div>
-    <div class="cta-row">
-      <button class="cta primary" id="cta-demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3v10l8.5-5-8.5-5Z" fill="currentColor"/></svg>Launch 30s Judge Demo</button>
-      <button class="cta" id="cta-explore">Explore interactive twin</button>
+<main id="main">
+
+<!-- 1 · Overview -->
+<section class="sec hero" id="overview" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="eyebrow">QNX OS 8.0 · Real-time protection</p>
+    <h1 id="hero-title">When the grid fails,<br><span>the hospital can’t.</span></h1>
+    <p class="lead">A protection relay on QNX disconnects the hospital from a failing power grid in microseconds and keeps it running on solar and batteries.</p>
+    <div class="hero-cta">
+      <button class="btn-primary lg" id="cta-demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z" fill="currentColor"/></svg>Play the 30-second demo</button>
+      <a class="btn-secondary lg" href="#dashboard">Try it yourself</a>
     </div>
   </div>
-  <div class="story-card" data-ch="1">
-    <span class="chap">01 · The real-time problem</span>
-    <h2 class="kinetic"><span>Islanding is a</span> <span>scheduling problem.</span></h2>
-    <p>IEEE 1547 expects a microgrid to separate from a collapsing utility fast and every time. A protection task that has to wait for a time-sharing scheduler misses that deadline when the CPU is busy, which is exactly when faults happen.</p>
-    <div class="cmp" id="cmp"></div>
+  <div class="facts" id="facts">
+    <div class="fact"><span class="fact-k">Decision time <i class="src" id="hf-src">Simulated</i></span><b class="mono" id="hf-lat">—</b><small>fault detected → breaker told to open</small></div>
+    <div class="fact"><span class="fact-k">Response time, 99.9%</span><b class="mono" id="hf-p999">—</b><small>every 1 ms sample, under load</small></div>
+    <div class="fact"><span class="fact-k">Hospital</span><b class="mono ok" id="hf-hosp">POWERED</b><small id="hf-hosp-note">on the utility grid</small></div>
+    <div class="fact"><span class="fact-k">Samples over 20 µs budget</span><b class="mono" id="hf-miss">—</b><small id="hf-frames">of 0 samples</small></div>
   </div>
-  <div class="story-card" data-ch="2">
-    <span class="chap">02 · Microkernel architecture on QNX 8.0</span>
-    <h2 class="kinetic"><span>Every sample is a</span> <span>synchronous message.</span></h2>
-    <div class="ipc" id="ipc">
-      <div class="ipc-node"><b>fault_sim</b><small>SCHED_FIFO 10 · 1 kHz</small></div>
-      <div class="ipc-link"><i></i><span>MsgSend()</span></div>
-      <div class="ipc-node path"><b>/dev/name/local/microgrid_relay</b><small>_NTO_CHF_FIXED_PRIORITY</small></div>
-      <div class="ipc-link"><i></i><span>MsgReceive() → stages → MsgReply()</span></div>
-      <div class="ipc-node hot"><b>protection_relay</b><small>SCHED_FIFO 30 · mlockall · ClockCycles()</small></div>
-      <div class="ipc-link"><i></i><span>write(grid_state_t)</span></div>
-      <div class="ipc-node"><b>grid_resmgr → /dev/microgrid</b><small>resource manager · extended OCB · JSON</small></div>
-    </div>
-    <div class="metrics" id="ipc-metrics"></div>
-  </div>
-  <div class="story-card" data-ch="3">
-    <span class="chap">03 · Grid-forming islanding</span>
-    <h2 class="kinetic"><span>The utility fails.</span> <span class="grad">The hospital doesn't notice.</span></h2>
-    <p>On a blackout the PCC opens and the EV fast-chargers are shed. PV + BESS switch to grid-forming V/f control and pull the 400 V bus back to 230 V / 50 Hz in about 50 ms, while the utility side stays dead.</p>
-    <div class="dualbus" id="dualbus"></div>
-  </div>
-  <div class="story-card" data-ch="4">
-    <span class="chap">04 · Interactive SCADA sandbox</span>
-    <h2 class="kinetic"><span>Now it's</span> <span class="grad">your grid.</span></h2>
-    <p>Keep scrolling to unlock the full control center: orbit, zoom from the breaker contacts to an aerial view, click any asset, inject faults.</p>
-  </div>
-  <nav class="story-rail" id="story-rail" aria-label="Chapters">
-    <div class="rail-track"><i id="rail-fill"></i></div>
-    <button data-go="0"><span>Intro</span></button>
-    <button data-go="1"><span>Problem</span></button>
-    <button data-go="2"><span>QNX IPC</span></button>
-    <button data-go="3"><span>Islanding</span></button>
-    <button data-go="4"><span>Sandbox</span></button>
-  </nav>
-  <div class="scroll-hint" id="scroll-hint"><span>Scroll</span><i></i></div>
+  <a class="scroll-cue" href="#how" aria-label="Scroll to how it works"><span></span></a>
 </section>
 
-<!-- Left drawer: fault & RTOS controls (closed by default) ------------------->
-<aside class="dock dock-left glass collapsed" id="dock-left" aria-label="Fault and RTOS controls">
-  <header class="dock-head">
-    <h2>Fault &amp; RTOS Controls</h2>
-    <span class="tag" id="cmd-target">→ browser model</span>
-    <button class="collapse" data-collapse="dock-left" aria-label="Close controls">✕</button>
-  </header>
-  <div class="dock-body">
-    <section>
-      <h3>Scenarios</h3>
-      <div class="scn-grid" id="scn-grid"></div>
-    </section>
-    <section>
-      <div class="sec-head">
-        <h3>Grid parameters</h3>
-        <label class="switch small"><input type="checkbox" id="custom-on"><span class="track"><span class="thumb"></span></span><span>Drive</span></label>
+<!-- 2 · How it works (scroll moves the 3D camera) -->
+<section class="sec how" id="how" aria-labelledby="how-title">
+  <h2 class="sr-only" id="how-title">How it works</h2>
+  <div class="step" data-step="0">
+    <div class="step-card">
+      <span class="step-n">01</span>
+      <h3>Normal operation</h3>
+      <p>The hospital and the EV chargers run on the utility grid. Solar panels and batteries stand by.</p>
+      <div class="step-live" id="hm-0"></div>
+    </div>
+  </div>
+  <div class="step" data-step="1">
+    <div class="step-card">
+      <span class="step-n">02</span>
+      <h3>The utility grid fails</h3>
+      <p>Frequency and voltage collapse. At the same moment, every CPU core is busy with background work.</p>
+      <div class="step-live" id="hm-1"></div>
+    </div>
+  </div>
+  <div class="step" data-step="2">
+    <div class="step-card">
+      <span class="step-n">03</span>
+      <h3>The relay trips in microseconds</h3>
+      <p>On QNX the relay runs at the highest priority, so busy cores cannot delay it. It opens the breaker to the grid.</p>
+      <div class="step-live" id="hm-2"></div>
+    </div>
+  </div>
+  <div class="step" data-step="3">
+    <div class="step-card">
+      <span class="step-n">04</span>
+      <h3>The hospital keeps its power</h3>
+      <p>The EV chargers are switched off. Solar and batteries take over and hold the hospital at 230 V, 50 Hz.</p>
+      <div class="step-live" id="hm-3"></div>
+    </div>
+  </div>
+  <div class="step" data-step="4">
+    <div class="step-card">
+      <span class="step-n">05</span>
+      <h3>Safe reconnection</h3>
+      <p>When the grid returns, the breaker closes only once phase, frequency and voltage match. An unsafe attempt is blocked.</p>
+      <div class="step-live" id="hm-4"></div>
+    </div>
+  </div>
+  <div class="how-progress" aria-hidden="true"><i id="how-fill"></i></div>
+</section>
+
+<!-- 3 · Digital twin -->
+<section class="sec explore" id="explore" aria-labelledby="explore-title">
+  <div class="explore-head">
+    <p class="eyebrow">Digital twin</p>
+    <h2 id="explore-title">Explore the microgrid</h2>
+    <p class="muted-lead">Drag to rotate. Click any part to see its live readings.</p>
+  </div>
+  <div class="asset-list" role="list" aria-label="Assets">
+    <button role="listitem" data-asset="utility"><i style="--c:#F87171"></i><span><b>Utility grid</b><small>132 kV supply and transformer</small></span></button>
+    <button role="listitem" data-asset="pcc"><i style="--c:#5EEAD4"></i><span><b>PCC breaker</b><small>The switch between grid and site</small></span></button>
+    <button role="listitem" data-asset="bus"><i style="--c:#38BDF8"></i><span><b>400 V bus</b><small>Distributes power on site</small></span></button>
+    <button role="listitem" data-asset="hospital"><i style="--c:#22C55E"></i><span><b>Hospital</b><small>Critical load, always on</small></span></button>
+    <button role="listitem" data-asset="ev"><i style="--c:#F59E0B"></i><span><b>EV chargers</b><small>Switched off first</small></span></button>
+    <button role="listitem" data-asset="der"><i style="--c:#A78BFA"></i><span><b>Solar + battery</b><small>Takes over in an outage</small></span></button>
+  </div>
+  <div class="view-tools" role="group" aria-label="Camera">
+    <div class="cam-pills" role="group" aria-label="Camera views">
+      <button data-cam="overview" class="on">Site</button>
+      <button data-cam="pcc">Breaker</button>
+      <button data-cam="hospital">Hospital</button>
+      <button data-cam="der">Solar</button>
+      <button data-cam="cinematic">Orbit</button>
+    </div>
+    <span class="vt-sep"></span>
+    <button class="icon-btn" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button class="icon-btn" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button class="icon-btn touch-only" id="twin-touch" aria-pressed="false" aria-label="Rotate with touch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M7.8 7.8 5.6 5.6m12.8 12.8-2.2-2.2m0-8.4 2.2-2.2M5.6 18.4l2.2-2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</section>
+
+<!-- 4 · Live dashboard -->
+<section class="sec dash" id="dashboard" aria-labelledby="dash-title">
+  <div class="sec-inner">
+    <div class="dash-head">
+      <div>
+        <p class="eyebrow">Live dashboard</p>
+        <h2 id="dash-title">Run the microgrid</h2>
+        <p class="muted-lead">Start a fault, load the CPU, reconnect the grid. Everything updates live.</p>
       </div>
-      <div class="sliders" id="sliders"></div>
-    </section>
-    <section>
-      <h3>QNX RTOS stress test</h3>
-      <label class="switch"><input type="checkbox" id="hogs-on"><span class="track"><span class="thumb"></span></span>
-        <span><b>4× CPU-hog threads</b> <small class="muted">SCHED_OTHER · prio 9–10</small><br><small class="muted">vs. <code>protection_relay</code> SCHED_FIFO 30</small></span></label>
-      <label class="switch" id="whatif-wrap"><input type="checkbox" id="whatif-on"><span class="track"><span class="thumb"></span></span>
-        <span><b>What-if: relay at SCHED_OTHER 10</b><br><small class="muted" id="whatif-note">Simulator only</small></span></label>
-      <div class="cores" id="cores"></div>
-      <div class="det" id="det-line">—</div>
-    </section>
-    <section id="sync-panel">
-      <h3>Breaker &amp; sync-check</h3>
+      <div class="dash-source">
+        <span class="chip rt" title="Relay thread scheduling on QNX OS 8.0"><i></i><span id="sched-badge">QNX 8.0 · FIFO 30</span></span>
+        <div class="mode" role="group" aria-label="Data source">
+          <button data-mode="sim" id="mode-sim" title="Runs in your browser; timings are modelled"><i></i><span id="sim-label">Simulation</span></button>
+          <button data-mode="live" id="mode-live" title="A real QNX OS 8.0 target in QEMU, through dashboard/server.py"><i></i>Live QNX target</button>
+          <button class="gear" id="mode-gear" aria-haspopup="dialog" aria-expanded="false" aria-label="Bridge settings" title="Bridge settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="popover glass" id="bridge-pop" role="dialog" aria-label="Bridge settings" hidden>
+          <h3>Live bridge</h3>
+          <label class="check"><input type="checkbox" id="auto-detect"> Use the live QNX target automatically when it answers</label>
+          <label class="field"><span>Bridge URL</span><input id="bridge-url" type="url" placeholder="http://127.0.0.1:8080 or a tunnel URL" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>Bridge token <small>(tunnel or other origin only)</small></span><input id="bridge-token" type="password" placeholder="printed by server.py" autocomplete="off"></label>
+          <div class="row"><button class="btn primary" id="bridge-save">Save &amp; connect</button><span class="muted small" id="bridge-status"></span></div>
+          <p class="help">Run <code>python dashboard/server.py --allow-origin https://qnx-microgrid-shield.vercel.app</code> next to the QEMU VM, then enter <code>http://127.0.0.1:8080</code>.</p>
+        </div>
+      </div>
+    </div>
+    <p class="sim-note" id="sim-ribbon">Simulation mode: the relay runs as a model in your browser, so timings are modelled. Connect the live QNX target for measured values.</p>
+
+    <div class="stat-row">
+      <div class="stat"><span>Utility frequency</span><b class="mono" id="st-f">—</b></div>
+      <div class="stat"><span>Utility voltage</span><b class="mono" id="st-v">—</b></div>
+      <div class="stat"><span>Rate of change</span><b class="mono" id="st-r">—</b></div>
+      <div class="stat"><span>Grid breaker</span><b class="mono" id="st-pcc">—</b></div>
+      <div class="stat"><span>Hospital supply</span><b class="mono" id="st-hosp">—</b></div>
+      <div class="stat"><span>Last decision time</span><b class="mono" id="hdr-latency">—</b><small id="hdr-budget"></small></div>
+    </div>
+
+    <div class="dash-grid">
+      <div class="panel p-scn">
+        <div class="panel-head"><h3>Scenarios</h3><span class="tag" id="cmd-target">sent to: simulation</span></div>
+        <div class="scn-grid" id="scn-grid"></div>
+        <div class="panel-head sub"><h3>Set grid values</h3>
+          <label class="switch small"><input type="checkbox" id="custom-on"><span class="track"><span class="thumb"></span></span><span>Manual</span></label></div>
+        <div class="sliders" id="sliders"></div>
+      </div>
+
+      <div class="dash-view" id="dash-view" aria-label="3D view">
+        <div class="dv-tools">
+          <button class="chip-btn" data-cam2="overview">Site</button>
+          <button class="chip-btn" data-cam2="pcc">Breaker</button>
+          <button class="chip-btn" data-cam2="hospital">Hospital</button>
+          <button class="chip-btn" data-cam2="der">Solar</button>
+        </div>
+        <span class="dv-fps mono" id="fps">— fps</span>
+      </div>
+
+      <div class="panel p-brk">
+        <div class="panel-head"><h3>Breaker &amp; reconnection</h3></div>
+        <div id="sync-panel">
       <div class="sync-wrap">
         <svg class="scope" viewBox="0 0 160 160" aria-label="Synchroscope">
           <circle cx="80" cy="80" r="70" class="scope-ring"/>
@@ -161,75 +225,176 @@
         </div>
       </div>
       <div class="btn-row">
-        <button class="btn primary" data-act="sync_reclose">Sync-check re-close</button>
-        <button class="btn danger" data-act="unsafe_reclose">Unsafe re-close</button>
-        <button class="btn ghost" data-act="manual_open">Open PCC</button>
+        <button class="btn primary" data-act="sync_reclose">Reconnect safely</button>
+        <button class="btn danger" data-act="unsafe_reclose">Force reconnect</button>
+        <button class="btn ghost" data-act="manual_open">Open breaker</button>
       </div>
       <div class="diag" id="sync-diag" hidden></div>
-    </section>
-    <section id="scene-panel">
-      <h3>Scene</h3>
-      <div class="sl">
-        <div class="sl-head"><span>Exposure</span><output id="out-exposure">1.25</output></div>
-        <div class="sl-track"><input type="range" id="exposure" min="1" max="1.6" step="0.01" value="1.25" aria-label="Scene exposure"></div>
-      </div>
-      <label class="switch small"><input type="checkbox" id="labels-all"><span class="track"><span class="thumb"></span></span><span>Show all 3D tags <small class="muted">(default: hover / focus only)</small></span></label>
-    </section>
-    <section id="audio-panel">
-      <h3>Voice &amp; audio</h3>
-      <label class="switch small"><input type="checkbox" id="opt-voice"><span class="track"><span class="thumb"></span></span><span>Narration <small class="muted" id="voice-name">browser speech</small></span></label>
-      <label class="field voice-pick"><span>Narrator voice</span><select id="voice-select" aria-label="Narrator voice"><option value="">Best available male voice</option></select></label>
-      <label class="switch small"><input type="checkbox" id="opt-sfx"><span class="track"><span class="thumb"></span></span><span>50 Hz hum &amp; breaker SFX <small class="muted">(M)</small></span></label>
-      <label class="switch small"><input type="checkbox" id="opt-pad" checked><span class="track"><span class="thumb"></span></span><span>Ambient pad <small class="muted">(ducks under the voice)</small></span></label>
-    </section>
-  </div>
-</aside>
-
-<!-- Right drawer: oscillography & events (closed by default) ----------------->
-<aside class="dock dock-right glass collapsed" id="dock-right" aria-label="Oscillography and events">
-  <header class="dock-head">
-    <h2>Oscillography &amp; Events</h2>
-    <span class="tag mono" id="fps">— fps</span>
-    <button class="collapse" data-collapse="dock-right" aria-label="Close telemetry">✕</button>
-  </header>
-  <div class="dock-body">
-    <div class="kpis">
-      <div class="kpi"><span>Determinism p99.9 / max</span><b class="mono" id="k-det">—</b></div>
-      <div class="kpi"><span>Trips · re-close · lockout</span><b class="mono" id="k-ops">0 · 0 · 0</b></div>
     </div>
-    <div class="chart-legend small"><span><i class="lg-util"></i>Utility grid</span><span><i class="lg-bus"></i>Microgrid 400 V bus</span></div>
-    <div class="chart"><div class="chart-head"><span>Frequency</span><span class="now"><b class="mono util" id="now-f-g">—</b><b class="mono bus" id="now-f">—</b></span></div><canvas id="c-f" aria-label="Frequency: utility grid and microgrid bus"></canvas><div class="tip" hidden></div></div>
-    <div class="chart"><div class="chart-head"><span>Voltage L-N</span><span class="now"><b class="mono util" id="now-v-g">—</b><b class="mono bus" id="now-v">—</b></span></div><canvas id="c-v" aria-label="Voltage: utility grid and microgrid bus"></canvas><div class="tip" hidden></div></div>
-    <div class="chart"><div class="chart-head"><span>RoCoF</span><span class="now"><b class="mono util" id="now-r-g">—</b><b class="mono bus" id="now-r">—</b></span></div><canvas id="c-r" aria-label="RoCoF: utility grid and microgrid bus"></canvas><div class="tip" hidden></div></div>
-    <p class="chart-help small muted">Dashed = utility side of the PCC (what the relay protects against), solid = 400 V bus · IEEE 1547-style thresholds · scroll to zoom · drag to pan<span id="drag-hint"> · drag ● to retune</span></p>
-    <section id="events">
-      <div class="ev-head">
-        <h3>Protection events <span class="muted" id="event-count"></span></h3>
-        <div class="ev-tools">
-          <button class="btn tiny" id="ev-csv">CSV</button>
-          <button class="btn tiny" id="ev-json">Report</button>
-          <button class="btn tiny" id="ev-capture" disabled>Waveform</button>
+        <div class="panel-head sub"><h3>CPU load test</h3></div>
+        <label class="switch"><input type="checkbox" id="hogs-on"><span class="track"><span class="thumb"></span></span>
+          <span><b>Load every CPU core</b><br><small class="muted">4 background threads vs the relay at SCHED_FIFO 30</small></span></label>
+        <label class="switch" id="whatif-wrap"><input type="checkbox" id="whatif-on"><span class="track"><span class="thumb"></span></span>
+          <span><b>Remove real-time priority</b><br><small class="muted" id="whatif-note">Simulation only</small></span></label>
+        <div class="cores" id="cores"></div>
+        <div class="det" id="det-line">—</div>
+      </div>
+
+      <div class="panel p-charts">
+        <div class="panel-head"><h3>Waveforms</h3>
+          <div class="chart-legend small"><span><i class="lg-util"></i>Utility grid</span><span><i class="lg-bus"></i>Hospital bus</span></div></div>
+        <div class="charts3">
+          <div class="chart"><div class="chart-head"><span>Frequency</span><span class="now"><b class="mono util" id="now-f-g">—</b><b class="mono bus" id="now-f">—</b></span></div><canvas id="c-f" aria-label="Frequency: utility grid and hospital bus"></canvas><div class="tip mono" hidden></div></div>
+          <div class="chart"><div class="chart-head"><span>Voltage</span><span class="now"><b class="mono util" id="now-v-g">—</b><b class="mono bus" id="now-v">—</b></span></div><canvas id="c-v" aria-label="Voltage: utility grid and hospital bus"></canvas><div class="tip mono" hidden></div></div>
+          <div class="chart"><div class="chart-head"><span>Rate of change</span><span class="now"><b class="mono util" id="now-r-g">—</b><b class="mono bus" id="now-r">—</b></span></div><canvas id="c-r" aria-label="Rate of change of frequency"></canvas><div class="tip mono" hidden></div></div>
+        </div>
+        <p class="chart-help small muted">Scroll to zoom · drag to pan<span id="drag-hint"> · drag a threshold line to change it</span></p>
+      </div>
+
+      <div class="panel p-events">
+        <section id="events">
+          <div class="ev-head">
+            <h3>Events <span class="muted" id="event-count"></span></h3>
+            <div class="ev-tools">
+              <button class="btn tiny" id="ev-csv">CSV</button>
+              <button class="btn tiny" id="ev-json">Report</button>
+              <button class="btn tiny" id="ev-capture" disabled>Waveform</button>
+            </div>
+          </div>
+          <div class="chips" role="group" aria-label="Event filters">
+            <button class="chip" data-filter="ALARM" aria-pressed="true">Alarm</button>
+            <button class="chip" data-filter="TRIP" aria-pressed="true">Trip</button>
+            <button class="chip" data-filter="LOAD_SHED" aria-pressed="true">Load shed</button>
+            <button class="chip" data-filter="SYNC_LOCKOUT" aria-pressed="true">Blocked</button>
+            <button class="chip" data-filter="RECLOSE" aria-pressed="true">Reclose</button>
+            <button class="chip" data-filter="SYSTEM" aria-pressed="true">System</button>
+          </div>
+          <input type="search" id="event-search" placeholder="Search events" aria-label="Search events">
+          <ul class="event-list" id="event-list" aria-live="polite"></ul>
+        </section>
+      </div>
+    </div>
+
+    <div class="panel p-prefs">
+      <div class="pref">
+        <div class="sl">
+          <div class="sl-head"><span>Scene brightness</span><output id="out-exposure">1.25</output></div>
+          <div class="sl-track"><input type="range" id="exposure" min="1" max="1.6" step="0.01" value="1.25" aria-label="Scene brightness"></div>
         </div>
       </div>
-      <div class="chips" role="group" aria-label="Event filters">
-        <button class="chip" data-filter="ALARM" aria-pressed="true">ALARM</button>
-        <button class="chip" data-filter="TRIP" aria-pressed="true">TRIP</button>
-        <button class="chip" data-filter="LOAD_SHED" aria-pressed="true">SHED</button>
-        <button class="chip" data-filter="SYNC_LOCKOUT" aria-pressed="true">LOCKOUT</button>
-        <button class="chip" data-filter="RECLOSE" aria-pressed="true">RECLOSE</button>
-        <button class="chip" data-filter="SYSTEM" aria-pressed="true">SYS</button>
-      </div>
-      <input type="search" id="event-search" placeholder="Filter events…" aria-label="Filter events">
-      <ul class="event-list" id="event-list" aria-live="polite"></ul>
-    </section>
+      <label class="switch small"><input type="checkbox" id="labels-all"><span class="track"><span class="thumb"></span></span><span>Show all 3D labels</span></label>
+      <label class="switch small"><input type="checkbox" id="opt-voice"><span class="track"><span class="thumb"></span></span><span>Narration <small class="muted" id="voice-name"></small></span></label>
+      <label class="field voice-pick"><span>Voice</span><select id="voice-select" aria-label="Narrator voice"><option value="">Best available</option></select></label>
+      <label class="switch small"><input type="checkbox" id="opt-sfx"><span class="track"><span class="thumb"></span></span><span>Grid hum &amp; breaker sounds</span></label>
+      <label class="switch small"><input type="checkbox" id="opt-pad" checked><span class="track"><span class="thumb"></span></span><span>Background music</span></label>
+    </div>
   </div>
-</aside>
+</section>
 
-<!-- Floating cards: synchroscope (while islanded) + demo callout -------------->
-<div class="center-stack">
-  <aside class="synchro-hud glass" id="synchro-hud" aria-hidden="true" aria-label="Synchroscope and phasors"></aside>
-  <section class="demo-banner glass" id="demo-banner" aria-live="polite" hidden></section>
-</div>
+<!-- 5 · QNX proof -->
+<section class="sec proof" id="proof" aria-labelledby="proof-title">
+  <div class="sec-inner">
+    <p class="eyebrow">QNX proof</p>
+    <h2 id="proof-title">How it runs on QNX OS 8.0</h2>
+    <p class="muted-lead">Three separate processes pass messages through the QNX microkernel. The relay has the highest priority, so nothing else can delay it.</p>
+
+    <div class="arch">
+      <div class="arch-node"><b class="mono">fault_sim</b><span>Sends a grid measurement every 1 ms</span><small class="mono">SCHED_FIFO 10</small></div>
+      <div class="arch-link"><span class="mono">MsgSend()</span><i></i><span class="mono">MsgReply()</span></div>
+      <div class="arch-node hot"><b class="mono">protection_relay</b><span>Checks every sample and trips the breaker</span><small class="mono">SCHED_FIFO 30 · mlockall()</small></div>
+      <div class="arch-link"><span class="mono">write()</span><i></i><span class="mono">/dev/microgrid</span></div>
+      <div class="arch-node"><b class="mono">grid_resmgr</b><span>Publishes the state as a file</span><small class="mono">resource manager</small></div>
+    </div>
+
+    <div class="prim-grid">
+      <div class="prim"><code>_NTO_CHF_FIXED_PRIORITY</code><p>The relay keeps priority 30 whoever sends to it.</p></div>
+      <div class="prim"><code>ClockCycles()</code><p>Every sample is time-stamped in CPU cycles.</p></div>
+      <div class="prim"><code>TimerTimeout()</code><p>A 100 ms watchdog catches lost measurements.</p></div>
+      <div class="prim"><code>resmgr_attach()</code><p>The live state is a normal file: <code>cat /dev/microgrid</code>.</p></div>
+    </div>
+
+    <div class="proof-cols">
+      <div class="panel">
+        <div class="panel-head"><h3>Reported by the running relay</h3></div>
+        <div class="proof-live" id="proof-live"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Output from the QNX target <span class="muted small" id="proof-when"></span></h3>
+          <div class="mode proof-src" role="group" aria-label="Data source">
+            <button data-proof-src="live">Live target</button>
+            <button data-proof-src="sim">Simulation</button>
+          </div>
+        </div>
+        <div id="proof-out" class="proof-out"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · Results -->
+<section class="sec results" id="results" aria-labelledby="results-title">
+  <div class="sec-inner">
+    <p class="eyebrow">Results</p>
+    <h2 id="results-title">Measured performance</h2>
+    <p class="muted-lead"><span id="r-src">Values from the simulation.</span> They update as the relay runs.</p>
+    <div class="stat-row res">
+      <div class="stat"><span>Last decision time</span><b class="mono" id="r-lat">—</b></div>
+      <div class="stat"><span>99th percentile</span><b class="mono" id="r-p99">—</b></div>
+      <div class="stat"><span>99.9th percentile</span><b class="mono" id="r-p999">—</b></div>
+      <div class="stat"><span>Worst sample</span><b class="mono" id="r-max">—</b></div>
+      <div class="stat"><span>Samples</span><b class="mono" id="r-frames">—</b></div>
+      <div class="stat"><span>Trips · reclosures · blocked</span><b class="mono" id="k-ops">0 · 0 · 0</b></div>
+    </div>
+    <div class="res-grid">
+      <div class="panel">
+        <div class="panel-head"><h3>Response time per sample</h3><span class="tag mono" id="k-det">—</span></div>
+        <canvas class="hist" id="r-hist" aria-label="Latency histogram"></canvas>
+        <p class="small muted">Each bar counts samples by how long the relay took to answer. The red line is the 20 µs budget.</p>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>With and without real-time priority</h3><span class="tag" id="cmp-src">Simulated</span></div>
+        <div class="cmp" id="cmp"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 · FAQ -->
+<section class="sec faq" id="faq" aria-labelledby="faq-title">
+  <div class="sec-inner narrow">
+    <p class="eyebrow">FAQ</p>
+    <h2 id="faq-title">Questions</h2>
+    <details><summary>Why QNX instead of Linux?</summary><p>A protection relay must answer every time, even when the computer is busy. QNX runs the relay at a fixed, highest priority and isolates each process, so background work cannot delay a trip.</p></details>
+    <details><summary>What is islanding?</summary><p>When the utility grid fails, the site disconnects at the breaker (the point of common coupling) and runs on its own solar and batteries. The hospital keeps power while the grid is down.</p></details>
+    <details><summary>How is the decision time measured?</summary><p>On the QNX target, each measurement is time-stamped with <code>ClockCycles()</code> when it is sent, and again when the relay commands the breaker. The difference is the decision time. The breaker then opens mechanically in about 50 ms.</p></details>
+    <details><summary>Are these numbers real or simulated?</summary><p>The website runs a simulation by default, and every value is labelled. Connect the live QNX target in the dashboard to see measured values.</p></details>
+    <details><summary>How do I connect the live QNX target?</summary><p>Start the QNX OS 8.0 VM in QEMU, run <code>python dashboard/server.py</code> on the host, then choose <b>Live QNX target</b> in the dashboard and enter the bridge URL.</p></details>
+    <details><summary>Keyboard shortcuts</summary>
+      <ul class="keys">
+        <li><kbd>G</kbd><span>play demo</span></li><li><kbd>1</kbd>–<kbd>5</kbd><span>scenarios</span></li>
+        <li><kbd>H</kbd><span>CPU load</span></li><li><kbd>R</kbd><span>reconnect safely</span></li>
+        <li><kbd>U</kbd><span>force reconnect</span></li><li><kbd>O</kbd><span>open breaker</span></li>
+        <li><kbd>V</kbd><span>narration</span></li><li><kbd>M</kbd><span>sounds</span></li>
+        <li><kbd>Esc</kbd><span>stop demo / close</span></li>
+      </ul></details>
+    <details><summary>Is this a certified relay?</summary><p>No. It is a research prototype built for the QNX Global Hackathon 2026.</p></details>
+    <div class="faq-links">
+      <a class="btn-secondary" href="https://github.com/Samra761/qnx-microgrid-shield" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Source code</a>
+      <a class="btn-secondary" href="https://github.com/Samra761/qnx-microgrid-shield/blob/main/CODELAB.md" target="_blank" rel="noopener">Codelab</a>
+      <a class="btn-secondary" href="/classic">2D console</a>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <span>QNX Microgrid Shield</span>
+  <span>QNX Global Hackathon 2026 · Robotics &amp; Medical · MIT licence · Research prototype</span>
+</footer>
+</main>
+
+<!-- Demo player -->
+<aside class="synchro-hud glass" id="synchro-hud" aria-hidden="true" aria-label="Synchroscope"></aside>
+<section class="demo-banner" id="demo-banner" aria-live="polite" hidden></section>
 
 <!-- Asset inspector -------------------------------------------------------->
 <div class="inspector glass" id="inspector" role="dialog" aria-labelledby="insp-title" hidden>
@@ -237,62 +402,6 @@
   <div class="insp-kpis" id="insp-kpis"></div>
   <div id="insp-body"></div>
 </div>
-
-<!-- GitHub corner badge ------------------------------------------------------>
-<a class="gh-corner glass" id="gh-corner" href="https://github.com/Samra761/qnx-microgrid-shield" target="_blank" rel="noopener" title="Source on GitHub: Samra761/qnx-microgrid-shield" aria-label="Source code on GitHub">
-  <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span>
-</a>
-
-<!-- Bottom pill dock: data source · story · camera presets · help ------------->
-<nav class="dock-pill glass" id="dock-pill" aria-label="Data source and camera">
-  <div class="mode" role="group" aria-label="Data source">
-    <button data-mode="live" id="mode-live" title="Live QNX 8.0 target in QEMU, through dashboard/server.py over SSH"><i></i>LIVE QNX QEMU</button>
-    <button data-mode="sim" id="mode-sim" title="Browser model of the relay at 1 kHz: latencies are modelled, not measured with ClockCycles()"><i></i><span id="sim-label">VERCEL SIM</span></button>
-    <button class="gear" id="mode-gear" aria-haspopup="dialog" aria-expanded="false" aria-label="Bridge settings" title="Bridge settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-    </button>
-  </div>
-  <span class="dp-sep" aria-hidden="true"></span>
-  <div class="cam-pills" role="group" aria-label="Camera viewpoints">
-    <button data-xp="story" class="xp-story" title="Scroll story: how the relay works, chapter by chapter">Story</button>
-    <button data-cam="overview" class="on">Overview</button>
-    <button data-cam="pcc">PCC Breaker</button>
-    <button data-cam="hospital">Hospital</button>
-    <button data-cam="der">PV + BESS</button>
-    <button data-cam="cinematic" title="Cinematic orbit (C)">Orbit</button>
-  </div>
-  <span class="dp-sep" aria-hidden="true"></span>
-  <button class="help-btn" id="help-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Keyboard shortcuts and about" title="Shortcuts (?)">?</button>
-
-  <div class="popover glass" id="bridge-pop" role="dialog" aria-label="Bridge settings" hidden>
-    <h3>Live bridge</h3>
-    <label class="check"><input type="checkbox" id="auto-detect"> Auto-detect: use the live QNX target when the bridge answers</label>
-    <label class="field"><span>Bridge URL</span><input id="bridge-url" type="url" placeholder="same origin, http://127.0.0.1:8080 or https://tunnel…" autocomplete="off" spellcheck="false"></label>
-    <label class="field"><span>Bridge token <small>(tunnel / cross-origin only)</small></span><input id="bridge-token" type="password" placeholder="printed by server.py" autocomplete="off"></label>
-    <div class="row"><button class="btn primary" id="bridge-save">Save &amp; connect</button><span class="muted small" id="bridge-status"></span></div>
-    <p class="help">Run <code>python dashboard/server.py --allow-origin https://&lt;app&gt;.vercel.app</code> next to the QEMU VM, then enter <code>http://127.0.0.1:8080</code> (or a tunnel URL plus the printed token).</p>
-  </div>
-
-  <div class="popover glass help-pop" id="help-pop" role="dialog" aria-label="Keyboard shortcuts" hidden>
-    <h3>Keyboard</h3>
-    <ul class="keys">
-      <li><kbd>G</kbd><span>30s judge demo</span></li>
-      <li><kbd>1</kbd>–<kbd>5</kbd><span>scenarios</span></li>
-      <li><kbd>H</kbd><span>CPU hogs</span></li>
-      <li><kbd>R</kbd><span>sync-check re-close</span></li>
-      <li><kbd>U</kbd><span>unsafe re-close</span></li>
-      <li><kbd>O</kbd><span>open PCC</span></li>
-      <li><kbd>C</kbd><span>cinematic orbit</span></li>
-      <li><kbd>[</kbd> <kbd>]</kbd><span>controls · telemetry</span></li>
-      <li><kbd>V</kbd><span>narration</span></li>
-      <li><kbd>M</kbd><span>hum &amp; SFX</span></li>
-      <li><kbd>Esc</kbd><span>close / exit demo</span></li>
-      <li><kbd>?</kbd><span>this panel</span></li>
-    </ul>
-    <p class="help" id="sim-ribbon"><b>3D SIMULATOR</b> Browser model of the QNX relay at 1 kHz. Latencies are modelled, not measured with <code>ClockCycles()</code>.</p>
-    <p class="help"><a href="/classic">Classic console</a> · <a href="https://github.com/Samra761/qnx-microgrid-shield" rel="noopener">GitHub</a> · educational prototype, not a certified relay</p>
-  </div>
-</nav>
 
 <!-- Fault capture modal (COMTRADE) -->
 <div class="modal" id="capture-modal" role="dialog" aria-modal="true" aria-labelledby="cap-title" hidden>
@@ -310,44 +419,7 @@
   </div>
 </div>
 
-<!-- QNX architecture & execution proof -->
-<div class="modal" id="proof-modal" role="dialog" aria-modal="true" aria-labelledby="proof-title" hidden>
-  <div class="modal-card glass proof-card">
-    <header class="modal-head">
-      <h2 id="proof-title">QNX 8.0 architecture &amp; execution proof</h2>
-      <div class="mode proof-src" role="group" aria-label="Data source">
-        <button data-proof-src="live">LIVE QNX QEMU (SSH)</button>
-        <button data-proof-src="sim">VERCEL 3D SIMULATOR</button>
-      </div>
-      <button class="icon-btn" id="proof-close" aria-label="Close">✕</button>
-    </header>
-    <div class="proof-grid">
-      <section>
-        <h3>Process architecture</h3>
-        <table class="kv proof-arch">
-          <tr><th>protection_relay</th><td>SCHED_FIFO 30 · <code>mlockall()</code> · <code>name_attach()</code> on a <code>_NTO_CHF_FIXED_PRIORITY</code> channel · <code>TimerTimeout()</code> watchdog · <code>ClockCycles()</code> timing</td></tr>
-          <tr><th>grid_resmgr</th><td><code>resmgr_attach()</code> → <code>/dev/microgrid</code> · extended OCB snapshot per <code>open()</code> · per-CPU load via <code>devctl(DCMD_PROC_TIDSTATUS)</code></td></tr>
-          <tr><th>fault_sim</th><td>SCHED_FIFO 10 · 1 kHz <code>MsgSend()</code> stream · 4 CPU-hog threads (SCHED_OTHER 9) · <code>ThreadCtl(_NTO_TCTL_RUNMASK)</code></td></tr>
-          <tr><th>server.py</th><td>Windows bridge: <code>ssh -o MACs=hmac-sha2-256 -o Ciphers=aes256-ctr</code> → <code>grid_resmgr -w 250</code> and <code>fault_sim --remote</code></td></tr>
-        </table>
-        <h3>Reported by the running relay</h3>
-        <div class="proof-live" id="proof-live"></div>
-      </section>
-      <section>
-        <h3>Captured from the target <span class="muted small" id="proof-when"></span></h3>
-        <div id="proof-out" class="proof-out"></div>
-      </section>
-    </div>
-  </div>
-</div>
-
-<!-- Autonomous demo cursor -->
-<div class="ai-cursor" id="ai-cursor" aria-hidden="true">
-  <svg viewBox="0 0 24 24"><path d="M4 2.5 19.5 12 12.6 13.6 9.4 20.8 4 2.5Z" fill="#E9FDFF" stroke="#00F0FF" stroke-width="1.4" stroke-linejoin="round"/></svg>
-  <span>AI JUDGE</span>
-</div>
-
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<noscript><p class="noscript">This digital twin needs JavaScript. A static overview is in the README on GitHub.</p></noscript>
+<noscript><p class="noscript">This site needs JavaScript. A static overview is in the README on GitHub.</p></noscript>
 </body>
 </html>

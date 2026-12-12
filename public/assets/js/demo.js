@@ -1,7 +1,5 @@
-// Guided judge walkthrough: a timed, multi-stage story that drives the
-// scenario controls, camera and narration, shown in a compact floating
-// callout card (the side drawers stay closed so the 3D choreography is
-// unobstructed).
+// Guided 30-second demo: a timed, five-step story that drives the scenario
+// controls, camera and narration, shown as a caption band with a step timeline.
 //
 // Timing runs on a virtual clock. When a stage is about to end while the
 // narrator is still finishing a sentence, the clock holds at the stage
@@ -35,25 +33,20 @@ export class GuidedDemo {
     this.fired = new Set();
     this.stageIdx = -1;
     root.innerHTML = `
-      <div class="dm-top">
-        <span class="dm-kicker" id="dm-kicker"></span>
-        <span class="dm-voice" id="dm-voice" aria-hidden="true" title="Narrating"><i></i><i></i><i></i><i></i></span>
-        <span class="dm-clock mono" id="dm-clock"></span>
-        <button class="dm-btn" id="dm-next" title="Next stage">Next ›</button>
-        <button class="dm-btn exit" id="dm-exit" title="Exit the demo (Esc)" aria-label="Exit demo">✕</button>
-      </div>
-      <div class="dm-segs" id="dm-segs">${o.stages.map((s, i) => `<button class="dm-seg" data-i="${i}" title="${escapeHtml(s.title)}" aria-label="Stage ${i + 1}: ${escapeHtml(s.title)}"><i></i></button>`).join('')}</div>
-      <h2 id="dm-title"></h2>
-      <div class="dm-focus" id="dm-focus"></div>
-      <p id="dm-text"></p>
-      <div class="dm-chips" id="dm-chips"></div>`;
+      <div class="dm-steps">${o.stages.map((st, i) => `<button class="dm-step" data-i="${i}" aria-label="Step ${i + 1}: ${escapeHtml(st.label)}"><span class="bar"><i></i></span><span>${escapeHtml(st.label)}</span></button>`).join('')}</div>
+      <p class="dm-caption" id="dm-text"></p>
+      <div class="dm-metrics" id="dm-chips"></div>
+      <div class="dm-foot">
+        <span><span class="dm-voice" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mono" id="dm-clock"></span></span>
+        <span class="dm-btns"><button class="btn-secondary" id="dm-next">Next step</button><button class="btn-secondary" id="dm-exit">Stop</button></span>
+      </div>`;
     this.$ = (id) => root.querySelector(id);
     this.$('#dm-exit').addEventListener('click', () => this.stop());
     this.$('#dm-next').addEventListener('click', () => {
       if (this.running) { this.jump(this.stageIdx + 1); return; }
-      if (root.classList.contains('done')) this.start();          // "↻ Replay" on the completion card
+      if (root.classList.contains('done')) this.start();          // "Replay" on the end card
     });
-    root.querySelectorAll('.dm-seg').forEach((b) => b.addEventListener('click', () => this.jump(Number(b.dataset.i))));
+    root.querySelectorAll('.dm-step').forEach((b) => b.addEventListener('click', () => this.jump(Number(b.dataset.i))));
   }
 
   get elapsed() { return this.vt; }
@@ -67,8 +60,9 @@ export class GuidedDemo {
     this.last = performance.now();
     this.root.hidden = false;
     this.root.classList.remove('done', 'holding');
-    this.$('#dm-next').textContent = 'Next ›';
-    this.root.querySelectorAll('.dm-seg').forEach((b) => b.classList.remove('past'));
+    this.$('#dm-next').textContent = 'Next step';
+    this.$('#dm-exit').textContent = 'Stop';
+    this.root.querySelectorAll('.dm-step').forEach((b) => b.classList.remove('past', 'cur'));
     requestAnimationFrame(() => this.root.classList.add('on'));
     this.o.onStart?.();
     this.tick();
@@ -86,14 +80,12 @@ export class GuidedDemo {
     if (finished) {
       this.root.classList.add('done');
       this.root.dataset.tone = 'sync';
-      this.$('#dm-kicker').textContent = 'WALKTHROUGH COMPLETE';
-      this.$('#dm-title').textContent = 'The hospital never lost power.';
-      this.$('#dm-focus').innerHTML = '';
       this.$('#dm-text').innerHTML = this.o.summary?.() || '';
-      this.$('#dm-chips').innerHTML = '';
+      this.$('#dm-chips').innerHTML = this.o.summaryChips?.() || '';
       this.$('#dm-clock').textContent = '';
-      this.$('#dm-next').textContent = '↻ Replay';
-      this.root.querySelectorAll('.dm-seg').forEach((b) => { b.classList.add('past'); b.classList.remove('cur'); });
+      this.$('#dm-next').textContent = 'Replay';
+      this.$('#dm-exit').textContent = 'Close';
+      this.root.querySelectorAll('.dm-step').forEach((b) => { b.classList.add('past'); b.classList.remove('cur'); });
       return;
     }
     this.root.classList.remove('on');
@@ -152,20 +144,19 @@ export class GuidedDemo {
       this.stageIdx = idx;
       this.hold = 0;
       const st = stages[idx];
-      this.$('#dm-kicker').textContent = `STAGE ${idx + 1}/${stages.length} · ${st.window}`;
-      this.$('#dm-title').textContent = st.title;
       this.root.dataset.tone = st.tone || 'good';
       this.root.classList.remove('swap'); void this.root.offsetWidth; this.root.classList.add('swap');
       this.refresh();
     }
-    this.root.querySelectorAll('.dm-seg').forEach((b, k) => {
+    this.root.querySelectorAll('.dm-step').forEach((b, k) => {
       const s = stages[k];
       const p = Math.max(0, Math.min(1, (t - s.t0) / (s.t1 - s.t0)));
       b.querySelector('i').style.width = `${p * 100}%`;
       b.classList.toggle('cur', k === idx);
+      b.classList.toggle('past', k < idx);
     });
     this.root.classList.toggle('speaking', !!this.o.isSpeaking?.());
-    this.$('#dm-clock').textContent = `${Math.floor(t)}s`;
+    this.$('#dm-clock').textContent = `0:${String(Math.min(30, Math.floor(t))).padStart(2, '0')} / 0:30`;
   }
 
   // 10 Hz: refresh the caption + live metrics. The first chip of a stage is
@@ -174,16 +165,9 @@ export class GuidedDemo {
     if (!this.running || this.stageIdx < 0) return;
     const st = this.o.stages[this.stageIdx];
     const ctx = this.o.context();
-    const chips = st.chips(ctx).filter(Boolean);
-    // headline = first metric that already has a value (never a bare "—")
-    let hi = chips.findIndex((c) => !/^[\s—–-]*$/.test(String(c[1])));
-    if (hi < 0) hi = 0;
-    const head = chips[hi];
-    const rest = chips.filter((_, i) => i !== hi);
     this.$('#dm-text').innerHTML = st.text(ctx);
-    this.$('#dm-focus').innerHTML = head
-      ? `<small>${escapeHtml(head[0])}</small><b class="mono ${head[2] || ''}">${escapeHtml(head[1])}</b>` : '';
-    this.$('#dm-chips').innerHTML = rest
-      .map(([k, v, tone]) => `<span class="dm-chip ${tone || ''}"><small>${escapeHtml(k)}</small><b class="mono">${escapeHtml(v)}</b></span>`).join('');
+    this.$('#dm-chips').innerHTML = (st.chips(ctx) || []).filter(Boolean)
+      .map(([k, v, tone]) => `<span class="live-chip ${tone || ''}"><small>${escapeHtml(k)}</small><b>${escapeHtml(v)}</b></span>`).join('');
   }
+
 }

@@ -33,13 +33,15 @@ export const PRESETS = {
   bus:       { pos: [4, 15, 27], target: [11, 6, 0], label: 'Main bus' },
   ev:        { pos: [24, 13, 36], target: [8, 2.5, 12.5], label: 'EV bay' },
 };
-// Scroll-story camera rail: one keyframe per chapter (hero, problem, QNX IPC, islanding, sandbox)
+// Page camera rail: the hero shot, then one keyframe per "How it works" step
+// (normal operation, utility fails, relay trips, hospital on solar + battery, safe reconnection)
 export const STORY_KEYS = [
-  { pos: [-74, 24, 80], target: [2, 9, -6] },
+  { pos: [-62, 29, 68], target: [4, 6, -4] },
+  { pos: [-46, 20, 40], target: [0, 4, -2] },
   { pos: [-46, 13, 19], target: [-24, 9, -9] },
-  { pos: [-16, 9.2, 11.5], target: [-8, 4.6, 0] },
+  { pos: [-21, 10, 15], target: [-8, 4.6, 0] },
   { pos: [42, 29, 24], target: [14, 9, -8] },
-  { pos: [-57, 38, 62], target: [-3, 2, -2] },
+  { pos: [-25, 13.5, 21], target: [-8.5, 4, 0.5] },
 ];
 export const ASSET_VIEW = { utility: 'utility', pcc: 'pcc', bus: 'bus', hospital: 'hospital', ev: 'ev', der: 'der' };
 // camera preset → the asset whose 3D tag is shown while that view is active
@@ -475,6 +477,16 @@ export class Twin {
   }
 
   setControlsEnabled(on) { this.controls.enabled = on; }
+  // On a scrolling page the mouse wheel must scroll the page, so zoom is off by default
+  setZoomEnabled(on) { this.controls.enableZoom = on; }
+  zoomBy(factor) {
+    const c = this.controls; const off = this.camera.position.clone().sub(c.target);
+    const len = Math.max(c.minDistance || 6, Math.min(c.maxDistance || 220, off.length() * factor));
+    this.tween = null; this.controls.autoRotate = false;
+    this.camera.position.copy(c.target).add(off.setLength(len));
+  }
+  // Skip rendering while the twin is fully covered by solid page sections
+  setPaused(on) { this.paused = !!on; if (!on) this.clock.getDelta(); }
 
   flyToPose(pos, target, duration = 1.2) {
     this.controls.autoRotate = false;
@@ -739,6 +751,7 @@ export class Twin {
 
   // -------------------------------------------------------------------------
   frame() {
+    if (this.paused) return;
     const now = performance.now();
     if (this.slowUntil && now > this.slowUntil) { this.timeScale = 1; this.slowUntil = 0; }
     const dt = Math.min(0.05, this.clock.getDelta()) * this.timeScale;
