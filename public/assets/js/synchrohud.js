@@ -7,10 +7,30 @@
 import { fmt, fmtSigned } from './util.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
+// Dashboard copy while grid-tied: both sides are one bus, so the phasors sit together at 0°
+function inlineClosed(hud, open, now, d, s) {
+  if (!hud.inline) return false;
+  if (!hud.visible) { hud.visible = true; hud.root.classList.add('on'); hud.root.setAttribute('aria-hidden', 'false'); }
+  if (open || now < hud.lockedUntil) return false;
+  hud.theta = 0; hud.slip = 0;
+  hud.setWindow(s.sync_dtheta_deg);
+  hud.root.dataset.state = 'locked';
+  hud.root.querySelector('.sh-state').textContent = 'ON THE GRID · BREAKER CLOSED';
+  hud.root.querySelector('.sh-dtheta').textContent = '0.0°';
+  hud.util.setAttribute('transform', 'rotate(0)');
+  const rows = { dtheta: '0.0°', df: `${fmtSigned(0, 3)} Hz`, dv: `${fmtSigned(d.sync_dv_v || 0, 1)} V`, grid: d.sync_ok === false ? 'unstable' : 'stable' };
+  for (const [k, v] of Object.entries(rows)) {
+    const li = hud.root.querySelector(`[data-k="${k}"]`);
+    li.classList.add('ok'); li.classList.remove('bad');
+    li.querySelector('b').textContent = v;
+  }
+  return true;
+}
 const wrap = (d) => { let x = d % 360; if (x > 180) x -= 360; if (x <= -180) x += 360; return x; };
 
 export class SynchroHud {
-  constructor(root, { onAction }) {
+  constructor(root, { onAction, inline = false }) {
+    this.inline = inline;           // dashboard copy: always visible, no buttons of its own
     this.root = root;
     this.onAction = onAction;
     this.theta = 0; this.slip = 0; this.t0 = performance.now();
@@ -28,10 +48,10 @@ export class SynchroHud {
           <circle r="5" class="sh-hub"/>
           <text class="sh-top" y="-80" text-anchor="middle">0°</text>
         </svg>
-        <div class="sh-center"><b class="mono" id="sh-dtheta">—</b><span>Δθ</span></div>
+        <div class="sh-center"><b class="mono sh-dtheta">—</b><span>Δθ</span></div>
       </div>
       <div class="sh-side">
-        <div class="sh-title"><span class="sh-led"></span><span id="sh-state">ISLANDED</span></div>
+        <div class="sh-title"><span class="sh-led"></span><span class="sh-state">ISLANDED</span></div>
         <ul class="sh-checks">
           <li data-k="dtheta"><span>Δθ phase</span><b class="mono"></b><i class="mono"></i></li>
           <li data-k="df"><span>Δf slip</span><b class="mono"></b><i class="mono"></i></li>
@@ -39,10 +59,10 @@ export class SynchroHud {
           <li data-k="grid"><span>Utility</span><b class="mono"></b><i class="mono">100 ms</i></li>
         </ul>
         <div class="sh-legend"><span><i class="lg-bus"></i>400 V bus (ref)</span><span><i class="lg-util"></i>utility</span></div>
-        <div class="sh-btns">
+        ${inline ? '' : `<div class="sh-btns">
           <button class="btn primary" data-act="sync_reclose">Sync-check re-close</button>
           <button class="btn danger" data-act="unsafe_reclose" title="Close without waiting for the sync-check window">Unsafe</button>
-        </div>
+        </div>`}
       </div>`;
     this.util = root.querySelector('.sh-util');
     this.win = root.querySelector('.sh-window');
@@ -73,7 +93,8 @@ export class SynchroHud {
     if (open) {
       this.theta = d.dtheta_deg; this.slip = d.sync_df_hz; this.t0 = now;
     }
-    const show = open || now < this.lockedUntil;
+    if (inlineClosed(this, open, now, d, s)) return;
+    const show = this.inline || open || now < this.lockedUntil;
     if (show !== this.visible) {
       this.visible = show;
       this.root.classList.toggle('on', show);
@@ -96,7 +117,7 @@ export class SynchroHud {
     const syncing = d.sync_state === 'SYNCING';
     const allOk = Object.values(rows).every((r) => r[0]);
     this.root.dataset.state = syncing ? 'syncing' : allOk ? 'ready' : 'islanded';
-    this.root.querySelector('#sh-state').textContent = syncing
+    this.root.querySelector('.sh-state').textContent = syncing
       ? (d.sync_ok ? 'SYNCHRONIZING · SLEWING INVERTER PHASE' : 'SYNCHRONIZER ARMED · WAITING FOR UTILITY')
       : allOk ? 'IN SYNC WINDOW · READY TO CLOSE' : `ISLANDED · ${fmt(d.bus_v_v ?? d.island_v_v, 1)} V · ${fmt(d.bus_f_hz ?? d.island_f_hz, 2)} Hz`;
     this.frame(now);       // keep the Δθ readouts and the phasor on the same instant
@@ -106,8 +127,8 @@ export class SynchroHud {
     this.lockedUntil = performance.now() + 2600;
     this.theta = 0; this.slip = 0;
     this.root.dataset.state = 'locked';
-    this.root.querySelector('#sh-state').textContent = 'PHASE LOCKED · PCC CLOSED';
-    this.root.querySelector('#sh-dtheta').textContent = '0.0°';
+    this.root.querySelector('.sh-state').textContent = 'PHASE LOCKED · PCC CLOSED';
+    this.root.querySelector('.sh-dtheta').textContent = '0.0°';
     this.util.setAttribute('transform', 'rotate(0)');
   }
 
@@ -118,7 +139,7 @@ export class SynchroHud {
     const th = wrap(this.theta + 360 * this.slip * dt);
     this.util.setAttribute('transform', `rotate(${th.toFixed(2)})`);
     const txt = `${fmtSigned(th, 1)}°`;
-    this.root.querySelector('#sh-dtheta').textContent = txt;
+    this.root.querySelector('.sh-dtheta').textContent = txt;
     const li = this.root.querySelector('[data-k="dtheta"]');
     li.querySelector('b').textContent = txt;
     const ok = Math.abs(th) < (this.winDeg || 5);

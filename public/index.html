@@ -13,10 +13,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/styles.css?v=8">
-<link rel="stylesheet" href="/site.css?v=3">
+<link rel="stylesheet" href="/site.css?v=4">
 <script type="importmap">{"imports":{"three":"/vendor/three-r170/build/three.module.js","three/addons/":"/vendor/three-r170/examples/jsm/"}}</script>
 <link rel="modulepreload" href="/vendor/three-r170/build/three.module.js">
-<script type="module" src="/app.js?v=11"></script>
+<script type="module" src="/app.js?v=12"></script>
 </head>
 <body>
 <div class="twin" id="twin" aria-label="3D digital twin of the hospital microgrid" role="img"></div>
@@ -41,6 +41,23 @@
   </nav>
   <div class="nav-right">
     <span class="state-pill" id="state-pill" data-kind="good" title=""><i></i><span id="state-text">CONNECTING</span></span>
+    <div class="prefs-wrap">
+      <button class="icon-btn" id="prefs-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Display and sound settings" title="Display and sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="16" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
+      <div class="popover glass prefs-pop" id="prefs-pop" role="dialog" aria-label="Display and sound" hidden>
+        <h3>Display and sound</h3>
+      <div class="pref">
+          <div class="sl">
+            <div class="sl-head"><span>Scene brightness</span><output id="out-exposure">1.25</output></div>
+            <div class="sl-track"><input type="range" id="exposure" min="1" max="1.6" step="0.01" value="1.25" aria-label="Scene brightness"></div>
+          </div>
+        </div>
+        <label class="switch small"><input type="checkbox" id="labels-all"><span class="track"><span class="thumb"></span></span><span>Show all 3D labels</span></label>
+        <label class="switch small"><input type="checkbox" id="opt-voice"><span class="track"><span class="thumb"></span></span><span>Narration <small class="muted" id="voice-name"></small></span></label>
+        <label class="field voice-pick"><span>Voice</span><select id="voice-select" aria-label="Narrator voice"><option value="">Best available</option></select></label>
+        <label class="switch small"><input type="checkbox" id="opt-sfx"><span class="track"><span class="thumb"></span></span><span>Grid hum &amp; breaker sounds</span></label>
+        <label class="switch small"><input type="checkbox" id="opt-pad" checked><span class="track"><span class="thumb"></span></span><span>Background music</span></label>
+      </div>
+    </div>
     <button class="icon-btn nav-voice" id="voice-btn" aria-pressed="false" aria-label="Narration and sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="s-off" d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span id="voice-label" class="sr-only">Sound off</span></button>
     <button class="btn-primary" id="demo-btn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z" fill="currentColor"/></svg><span>Play demo</span></button>
     <a class="icon-btn" href="https://github.com/Samra761/qnx-microgrid-shield" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
@@ -150,10 +167,9 @@
 <section class="sec dash" id="dashboard" aria-labelledby="dash-title">
   <div class="sec-inner">
     <div class="dash-head">
-      <div>
+      <div class="dash-title">
         <p class="eyebrow">Live dashboard</p>
         <h2 id="dash-title">Run the microgrid</h2>
-        <p class="muted-lead">Start a fault, load the CPU, reconnect the grid.</p>
       </div>
       <div class="dash-source">
         <span class="chip rt" title="Relay thread scheduling on QNX OS 8.0"><i></i><span id="sched-badge">QNX 8.0 · FIFO 30</span></span>
@@ -172,22 +188,22 @@
         </div>
       </div>
     </div>
-    <p class="sim-note" id="sim-ribbon">Simulation mode: the relay runs as a model in your browser, so timings are modelled. Connect the live QNX target for measured values.</p>
 
-    <div class="stat-row">
-      <div class="stat"><span>Utility frequency</span><b class="mono" id="st-f">—</b></div>
-      <div class="stat"><span>Utility voltage</span><b class="mono" id="st-v">—</b></div>
-      <div class="stat"><span>Rate of change</span><b class="mono" id="st-r">—</b></div>
-      <div class="stat"><span>Grid breaker</span><b class="mono" id="st-pcc">—</b></div>
-      <div class="stat"><span>Hospital supply</span><b class="mono" id="st-hosp">—</b></div>
-      <div class="stat"><span>Last decision time</span><b class="mono" id="hdr-latency">—</b><small id="hdr-budget"></small></div>
+    <div class="status-line" role="group" aria-label="Live readings">
+      <div><span>Grid frequency</span><b class="mono" id="st-f">—</b></div>
+      <div><span>Grid voltage</span><b class="mono" id="st-v">—</b></div>
+      <div><span>Rate of change</span><b class="mono" id="st-r">—</b></div>
+      <div><span>Grid breaker</span><b class="mono" id="st-pcc">—</b></div>
+      <div><span>Hospital</span><b class="mono" id="st-hosp">—</b></div>
+      <div><span>Last decision</span><b class="mono" id="hdr-latency">—</b></div>
+      <p class="sim-note" id="sim-ribbon" title="The relay runs as a model in your browser. Connect the live QNX target for measured values."><i></i>Simulation · timings modelled · <span id="hdr-budget"></span></p>
     </div>
 
     <div class="dash-grid">
-      <div class="panel p-scn">
-        <div class="panel-head"><h3>Scenarios</h3><span class="tag" id="cmd-target">sent to: simulation</span></div>
+      <div class="col p-scn">
+        <div class="col-head"><h3>Scenarios</h3><span class="tag" id="cmd-target">sent to: simulation</span></div>
         <div class="scn-grid" id="scn-grid"></div>
-        <div class="panel-head sub"><h3>Set grid values</h3>
+        <div class="col-head sub"><h3>Set grid values</h3>
           <label class="switch small"><input type="checkbox" id="custom-on"><span class="track"><span class="thumb"></span></span><span>Manual</span></label></div>
         <div class="sliders" id="sliders"></div>
       </div>
@@ -202,8 +218,9 @@
         <span class="dv-fps mono" id="fps">— fps</span>
       </div>
 
-      <div class="panel p-brk">
-        <div class="panel-head"><h3>Breaker &amp; reconnection</h3></div>
+      <div class="col p-brk">
+        <div class="col-head"><h3>Grid breaker</h3></div>
+        <aside class="synchro-hud inline" id="dash-sync" aria-label="Synchroscope"></aside>
         <div id="sync-panel">
       <div class="sync-wrap">
         <svg class="scope" viewBox="0 0 160 160" aria-label="Synchroscope">
@@ -231,7 +248,33 @@
       </div>
       <div class="diag" id="sync-diag" hidden></div>
     </div>
-        <div class="panel-head sub"><h3>CPU load test</h3></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Dashboard, screen 2: live data ============ -->
+<section class="sec dash dash-data" id="dash-data" aria-labelledby="data-title">
+  <div class="sec-inner">
+    <div class="dash-head">
+      <div class="dash-title">
+        <p class="eyebrow">Live data</p>
+        <h2 id="data-title">Waveforms and real-time test</h2>
+      </div>
+              <p class="chart-help">Scroll to zoom · drag to pan<span id="drag-hint"> · drag a threshold line to change it</span></p>
+    </div>
+    <div class="data-grid">
+      <div class="col p-charts">
+        <div class="col-head"><h3>Grid vs hospital bus</h3>
+          <div class="chart-legend small"><span><i class="lg-util"></i>Utility grid</span><span><i class="lg-bus"></i>Hospital bus</span></div></div>
+        <div class="charts3">
+          <div class="chart"><div class="chart-head"><span>Frequency</span><span class="now"><b class="mono util" id="now-f-g">—</b><b class="mono bus" id="now-f">—</b></span></div><canvas id="c-f" aria-label="Frequency: utility grid and hospital bus"></canvas><div class="tip mono" hidden></div></div>
+          <div class="chart"><div class="chart-head"><span>Voltage</span><span class="now"><b class="mono util" id="now-v-g">—</b><b class="mono bus" id="now-v">—</b></span></div><canvas id="c-v" aria-label="Voltage: utility grid and hospital bus"></canvas><div class="tip mono" hidden></div></div>
+          <div class="chart"><div class="chart-head"><span>Rate of change</span><span class="now"><b class="mono util" id="now-r-g">—</b><b class="mono bus" id="now-r">—</b></span></div><canvas id="c-r" aria-label="Rate of change of frequency"></canvas><div class="tip mono" hidden></div></div>
+        </div>
+        <p class="chart-help small muted">      </div>
+      <div class="col p-cpu">
+        <div class="col-head"><h3>CPU load test</h3></div>
         <label class="switch"><input type="checkbox" id="hogs-on"><span class="track"><span class="thumb"></span></span>
           <span><b>Load every CPU core</b><br><small class="muted">4 background threads vs the relay at SCHED_FIFO 30</small></span></label>
         <label class="switch" id="whatif-wrap"><input type="checkbox" id="whatif-on"><span class="track"><span class="thumb"></span></span>
@@ -239,33 +282,7 @@
         <div class="cores" id="cores"></div>
         <div class="det" id="det-line">—</div>
       </div>
-
-    </div>
-  </div>
-</section>
-
-<!-- ============ Dashboard, slide 2: live data ============ -->
-<section class="sec dash dash-data" id="dash-data" aria-labelledby="data-title">
-  <div class="sec-inner">
-    <div class="dash-head">
-      <div>
-        <p class="eyebrow">Live data</p>
-        <h2 id="data-title">Waveforms and events</h2>
-      </div>
-    </div>
-    <div class="data-grid">
-      <div class="panel p-charts">
-        <div class="panel-head"><h3>Waveforms</h3>
-          <div class="chart-legend small"><span><i class="lg-util"></i>Utility grid</span><span><i class="lg-bus"></i>Hospital bus</span></div></div>
-        <div class="charts3">
-          <div class="chart"><div class="chart-head"><span>Frequency</span><span class="now"><b class="mono util" id="now-f-g">—</b><b class="mono bus" id="now-f">—</b></span></div><canvas id="c-f" aria-label="Frequency: utility grid and hospital bus"></canvas><div class="tip mono" hidden></div></div>
-          <div class="chart"><div class="chart-head"><span>Voltage</span><span class="now"><b class="mono util" id="now-v-g">—</b><b class="mono bus" id="now-v">—</b></span></div><canvas id="c-v" aria-label="Voltage: utility grid and hospital bus"></canvas><div class="tip mono" hidden></div></div>
-          <div class="chart"><div class="chart-head"><span>Rate of change</span><span class="now"><b class="mono util" id="now-r-g">—</b><b class="mono bus" id="now-r">—</b></span></div><canvas id="c-r" aria-label="Rate of change of frequency"></canvas><div class="tip mono" hidden></div></div>
-        </div>
-        <p class="chart-help small muted">Scroll to zoom · drag to pan<span id="drag-hint"> · drag a threshold line to change it</span></p>
-      </div>
-
-      <div class="panel p-events">
+      <div class="col p-events">
         <section id="events">
           <div class="ev-head">
             <h3>Events <span class="muted" id="event-count"></span></h3>
@@ -287,20 +304,6 @@
           <ul class="event-list" id="event-list" aria-live="polite"></ul>
         </section>
       </div>
-      <div class="panel p-prefs">
-        <div class="panel-head"><h3>Display and sound</h3></div>
-      <div class="pref">
-        <div class="sl">
-          <div class="sl-head"><span>Scene brightness</span><output id="out-exposure">1.25</output></div>
-          <div class="sl-track"><input type="range" id="exposure" min="1" max="1.6" step="0.01" value="1.25" aria-label="Scene brightness"></div>
-        </div>
-      </div>
-      <label class="switch small"><input type="checkbox" id="labels-all"><span class="track"><span class="thumb"></span></span><span>Show all 3D labels</span></label>
-      <label class="switch small"><input type="checkbox" id="opt-voice"><span class="track"><span class="thumb"></span></span><span>Narration <small class="muted" id="voice-name"></small></span></label>
-      <label class="field voice-pick"><span>Voice</span><select id="voice-select" aria-label="Narrator voice"><option value="">Best available</option></select></label>
-      <label class="switch small"><input type="checkbox" id="opt-sfx"><span class="track"><span class="thumb"></span></span><span>Grid hum &amp; breaker sounds</span></label>
-      <label class="switch small"><input type="checkbox" id="opt-pad" checked><span class="track"><span class="thumb"></span></span><span>Background music</span></label>
-    </div>
     </div>
   </div>
 </section>
@@ -377,6 +380,7 @@
   <div class="sec-inner narrow">
     <p class="eyebrow">FAQ</p>
     <h2 id="faq-title">Questions</h2>
+    <div class="faq-list">
     <details><summary>Why QNX instead of Linux?</summary><p>A protection relay must answer every time, even when the computer is busy. QNX runs the relay at a fixed, highest priority and isolates each process, so background work cannot delay a trip.</p></details>
     <details><summary>What is islanding?</summary><p>When the utility grid fails, the site disconnects at the breaker (the point of common coupling) and runs on its own solar and batteries. The hospital keeps power while the grid is down.</p></details>
     <details><summary>How is the decision time measured?</summary><p>On the QNX target, each measurement is time-stamped with <code>ClockCycles()</code> when it is sent, and again when the relay commands the breaker. The difference is the decision time. The breaker then opens mechanically in about 50 ms.</p></details>
@@ -391,6 +395,7 @@
         <li><kbd>Esc</kbd><span>stop demo / close</span></li>
       </ul></details>
     <details><summary>Is this a certified relay?</summary><p>No. It is a research prototype built for the QNX Global Hackathon 2026.</p></details>
+    </div>
     <div class="faq-links">
       <a class="btn-secondary" href="https://github.com/Samra761/qnx-microgrid-shield" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Source code</a>
       <a class="btn-secondary" href="https://github.com/Samra761/qnx-microgrid-shield/blob/main/CODELAB.md" target="_blank" rel="noopener">Codelab</a>

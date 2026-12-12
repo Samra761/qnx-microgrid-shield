@@ -561,7 +561,7 @@ function detectEvents(d, p, flow) {
     events.add('RECLOSE', `Sync-check passed: PCC re-closed (Δθ ${fmtSigned(p.dtheta_deg, 2)}°). EV bay restored`, meta);
     scope.message('<strong>PCC re-closed.</strong> Phase, slip and voltage were inside the sync-check window.', 'good', 5000);
     if (twin) twin.trigger('reclose');
-    synchro.locked();
+    synchro.locked(); dashSync.locked();
     sound.clunk();
     setTimeout(() => sound.chime(), 140);
   }
@@ -689,6 +689,7 @@ function render(d, flow) {
 
   scope.update(d, s);
   synchro.update(d, s);
+  dashSync.update(d, s);
   if (demo.running && d.pcc_breaker !== 'CLOSED' && d.protection === 'TRIPPED' && d.voltage_v < 210) app.islandSnap = { v: d.bus_v_v, f: d.bus_f_hz, gv: d.voltage_v, gf: d.frequency_hz };
   sound.update({ busF: d.bus_f_hz, loadKw: flow.load.p, islanded: d.pcc_breaker !== 'CLOSED', warning: d.protection === 'WARNING' });
   demo.refresh();
@@ -855,6 +856,16 @@ function inspectorAction(act) {
 // Synchroscope HUD, soundscape, guided walkthrough
 // ---------------------------------------------------------------------------
 const synchro = new SynchroHud($('#synchro-hud'), { onAction: (a) => doAction(a) });
+const dashSync = new SynchroHud($('#dash-sync'), { onAction: (a) => doAction(a), inline: true });   // dashboard copy
+
+// Display and sound settings live in a small popover in the top bar
+const prefsPop = $('#prefs-pop');
+function togglePrefs(open = prefsPop.hidden) {
+  prefsPop.hidden = !open;
+  $('#prefs-btn').setAttribute('aria-expanded', String(open));
+}
+$('#prefs-btn').addEventListener('click', (e) => { e.stopPropagation(); togglePrefs(); });
+document.addEventListener('click', (e) => { if (!prefsPop.hidden && !e.target.closest('.prefs-wrap')) togglePrefs(false); });
 
 // ---- Voice & audio ------------------------------------------------------------
 // One top-bar toggle drives narration + soundscape together; the Controls
@@ -1121,8 +1132,9 @@ function howScenario(step) {
   if (step >= 2 && step <= 3 && app.d && app.d.pcc_breaker === 'CLOSED') $('[data-scn="3"]').click();
   if (step === 4 || (step === 0 && prev > 0)) {
     if (app.d && (app.d.pcc_breaker !== 'CLOSED' || app.d.scenario !== 'NORMAL')) {
+      const wasOpen = app.d.pcc_breaker !== 'CLOSED';
       app.fastRestore = true; $('[data-scn="1"]').click(); app.fastRestore = false;
-      doAction('sync_reclose');
+      if (wasOpen) doAction('sync_reclose');
     }
   }
 }
@@ -1272,7 +1284,7 @@ function drawHist() {
 window.addEventListener('resize', debounce(drawHist, 150));
 
 // Slide-style paging: one wheel flick = one full screen (touch and keys use CSS scroll-snap)
-const SNAP_SEL = '#overview, .step, #explore, #dashboard, #dash-data, #proof, #results, #faq';
+const SNAP_SEL = '#explore, #dashboard, #dash-data, #proof, #results, #faq';
 const pager = { lockUntil: 0, acc: 0, accAt: 0 };
 function canScrollInside(el, dy) {
   for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
@@ -1294,13 +1306,23 @@ function pageTo(dir) {
     if (dir < 0 && r.top < -4) { window.scrollTo({ top: y + Math.max(-H * 0.85, r.top), behavior: 'smooth' }); return; }
   }
   const target = dir > 0 ? tops.find((t) => t > y + 4) : [...tops].reverse().find((t) => t < y - 4);
-  window.scrollTo({ top: target === undefined ? (dir > 0 ? maxY : 0) : Math.min(target, maxY), behavior: 'smooth' });
+  if (target === undefined && dir < 0) return;
+  window.scrollTo({ top: target === undefined ? maxY : Math.min(target, maxY), behavior: 'smooth' });
 }
 window.addEventListener('wheel', (e) => {
   if (e.ctrlKey || e.defaultPrevented || demo.running) return;
   if (e.target.closest('.popover, .modal, .inspector, select')) return;
   const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
   if (Math.abs(dy) < Math.abs(e.deltaX) || canScrollInside(e.target, dy)) return;
+  // the opening screen and "How it works" scroll freely; screens snap from the digital twin on
+  const twinTop = Math.round($('#explore').getBoundingClientRect().top + window.scrollY);
+  if (window.scrollY < twinTop - 4 || (dy < 0 && window.scrollY <= twinTop + 4)) {
+    if (dy < 0 && Math.abs(window.scrollY - twinTop) <= 4) {     // leaving the twin upwards: back into the steps
+      e.preventDefault();
+      if (performance.now() > pager.lockUntil) { window.scrollTo({ top: twinTop - window.innerHeight, behavior: 'smooth' }); pager.lockUntil = performance.now() + 900; }
+    }
+    return;
+  }
   e.preventDefault();
   const now = performance.now();
   if (now < pager.lockUntil) return;
@@ -1402,6 +1424,7 @@ function loop(now) {
   pageTick(ldt, now);
   demo.tick();
   synchro.frame(now);
+  if (page.zone === 'dashboard') dashSync.frame(now);
   if (app.source === 'sim') {
     sim.tick(now);
     if (now - app.lastIngest >= 100) { app.lastIngest = now; ingest(sim.snapshot(), 'SIM'); }
