@@ -15,7 +15,9 @@
 }
 
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h) + 28px); }
-html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
+html { height: auto; min-height: 100%; overflow-x: clip; overflow-y: auto; }
+/* body must not be a scroll container, or the page-level snap points are ignored */
+body { height: auto; min-height: 100%; overflow: visible; overflow-x: clip; }
 body { font-size: 14px; line-height: 1.55; }
 body.demo-on, html.demo-lock { overflow: hidden; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -155,8 +157,10 @@ body.sec-how .how-progress { opacity: 1; }
 .stat b.ok { color: var(--ok); } .stat b.bad { color: #fca5a5; } .stat b.warn { color: #fcd34d; }
 .stat small { font-size: 11.5px; color: var(--text-3); }
 .stat small.ok { color: #86efac; } .stat small.bad { color: #fca5a5; }
-.dash-grid { display: grid; grid-template-columns: 330px minmax(0, 1fr) 330px; grid-template-areas: "scn view brk" "charts charts charts" "events events events"; gap: 12px; margin-top: 12px; }
-.p-scn { grid-area: scn; } .p-brk { grid-area: brk; } .p-charts { grid-area: charts; } .p-events { grid-area: events; }
+.dash-grid { display: grid; grid-template-columns: 330px minmax(0, 1fr) 330px; grid-template-areas: "scn view brk"; gap: 12px; margin-top: 12px; }
+.p-scn { grid-area: scn; } .p-brk { grid-area: brk; } .p-charts { grid-area: charts; } .p-events { grid-area: events; } .p-prefs { grid-area: prefs; }
+.data-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "charts charts" "events prefs"; gap: 12px; margin-top: 18px; }
+.dash-data { background: rgba(4, 7, 17, .94); padding-top: 100px; }
 .dash-view { grid-area: view; position: relative; z-index: 0; min-height: 520px; border-radius: 18px; border: 1px solid rgba(0, 240, 255, .22);
   box-shadow: 0 0 0 200vmax rgba(4, 7, 17, .9); }
 .dv-tools { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
@@ -180,11 +184,12 @@ body.sec-how .how-progress { opacity: 1; }
 .dash .chart-head { font-size: 11.5px; letter-spacing: .06em; }
 .p-events .event-list { max-height: 240px; }
 .p-events #event-search { width: 100%; margin: 8px 0; }
-.p-prefs { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
-.p-prefs .pref { width: 240px; }
+.p-prefs { display: flex; flex-direction: column; gap: 14px; }
+.p-prefs .panel-head { margin-bottom: 0; }
+.p-prefs .pref { width: 100%; }
 .p-prefs .switch { margin: 0; }
 .p-prefs .voice-pick { display: flex; align-items: center; gap: 8px; margin: 0; }
-.p-prefs .voice-pick select { max-width: 220px; }
+.p-prefs .voice-pick select { flex: 1; min-width: 0; }
 
 /* QNX proof, results, FAQ: solid page sections */
 .proof, .results, .faq { padding: 110px 0; background: #050913; }
@@ -261,8 +266,7 @@ body.demo-on .synchro-hud { display: grid; position: fixed; z-index: 14; right: 
 
 /* -------------------------------------------------------------- mobile ---- */
 @media (max-width: 1200px) {
-  .dash-grid { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "scn view" "brk view" "charts charts" "events events"; }
-  .dash .charts3 { grid-template-columns: 1fr; }
+  .dash-grid { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "scn view" "brk view"; }
   .stat-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .charts3 { grid-template-columns: 1fr; }
 }
@@ -309,7 +313,8 @@ body.demo-on .synchro-hud { display: grid; position: fixed; z-index: 14; right: 
   .view-tools { left: 12px; right: 12px; transform: none; bottom: 20px; overflow-x: auto; }
   .touch-only { display: inline-grid; }
   .dash { padding-top: 90px; }
-  .dash-grid { grid-template-columns: 1fr; grid-template-areas: "view" "scn" "brk" "charts" "events"; }
+  .dash-grid { grid-template-columns: 1fr; grid-template-areas: "view" "scn" "brk"; }
+  .data-grid { grid-template-columns: 1fr; grid-template-areas: "charts" "events" "prefs"; }
   .dash-view { min-height: 340px; }
   .stat-row { grid-template-columns: 1fr 1fr; }
   .prim-grid { grid-template-columns: 1fr; }
@@ -326,3 +331,41 @@ body.demo-on .synchro-hud { display: grid; position: fixed; z-index: 14; right: 
   .step-card, .demo-banner, .btn-primary, .btn-secondary { transition: none; }
   .scroll-cue span, .arch-link i::after { animation: none; }
 }
+
+/* ------------------------------------------------ slide-style snapping ---- */
+/* One scroll = the next full screen. Tall sections (dashboard) scroll inside, then snap on. */
+html { scroll-snap-type: y mandatory; scroll-padding-top: 0; }
+html.demo-lock, body.demo-on { scroll-snap-type: none; }
+#overview, .step, #explore, #dashboard, #dash-data, #proof, #results, #faq { scroll-snap-align: start; scroll-snap-stop: always; }
+.foot { scroll-snap-align: end; }
+.proof, .results, .faq { min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
+.proof > .sec-inner, .results > .sec-inner, .faq > .sec-inner { width: 100%; }
+.dash { min-height: 100vh; min-height: 100svh; box-sizing: border-box; }
+html:has(body.demo-on) { overflow: hidden; scroll-snap-type: none; }
+
+/* Dashboard as two full-screen slides on desktop: each fits one screen, panels scroll inside */
+@media (min-width: 1061px) and (min-height: 680px) {
+  .dash { height: 100vh; height: 100svh; min-height: 0; padding: calc(var(--nav-h) + 26px) 0 18px; }
+  .dash > .sec-inner { height: 100%; display: flex; flex-direction: column; }
+  .dash .dash-head { flex: none; }
+  .dash h2 { font-size: clamp(26px, 2.4vw, 34px); }
+  .dash .eyebrow { margin-bottom: 6px; }
+  .dash .muted-lead { margin-top: 6px; font-size: 15px; }
+  .dash .sim-note { margin-top: 12px; padding: 7px 12px; font-size: 12.5px; }
+  .dash .stat-row { margin-top: 12px; flex: none; }
+  .dash .stat { padding: 10px 14px; gap: 1px; }
+  .dash .stat b { font-size: 19px; }
+  .dash-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .dash-grid > .panel { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .dash-view { min-height: 0; }
+  .data-grid { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+  .data-grid > .panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .dash .chart canvas { height: clamp(110px, 20vh, 190px); }
+  .p-events #events { display: flex; flex-direction: column; height: 100%; }
+  .p-events .event-list { flex: 1; max-height: none; min-height: 0; }
+}
+@media (min-width: 1061px) and (max-width: 1200px) and (min-height: 680px) {
+  .dash-grid { grid-template-columns: 300px minmax(0, 1fr) 300px; grid-template-areas: "scn view brk"; }
+  .dash .charts3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.dash > .sec-inner { max-width: 1440px; }

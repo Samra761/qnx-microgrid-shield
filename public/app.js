@@ -697,7 +697,7 @@ function render(d, flow) {
   if (page.zone === 'proof' && performance.now() - (page.proofAt || 0) > 1000) { page.proofAt = performance.now(); renderProofLive(); }
 
   // dashboard waveforms: utility (dashed) vs 400 V bus (solid)
-  if (page.zone === 'dashboard') {
+  if (page.zone === 'dash-data') {
     const pairs = [['f', d.frequency_hz, d.bus_f_hz, 3, ' Hz'], ['v', d.voltage_v, d.bus_v_v, 1, ' V'], ['r', d.rocof_hz_s, d.bus_rocof_hz_s, 2, ' Hz/s']];
     for (const [k, g, b, dp, u] of pairs) {
       const ge = $(`#now-${k}-g`); const be = $(`#now-${k}`);
@@ -1082,7 +1082,7 @@ $('#cta-demo').addEventListener('click', () => { if (!demo.running) demo.start()
 // ---------------------------------------------------------------------------
 // zone: which section owns the screen. overview/how → scripted camera; explore/dashboard
 // → visitor controls the camera; proof/results/faq → solid sections, rendering paused.
-const SECTIONS = ['overview', 'how', 'explore', 'dashboard', 'proof', 'results', 'faq'];
+const SECTIONS = ['overview', 'how', 'explore', 'dashboard', 'dash-data', 'proof', 'results', 'faq'];
 const smoother = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 function zoneNow() {
   const mid = window.innerHeight * 0.5;
@@ -1135,14 +1135,14 @@ function pageTick(dt, now, force = false) {
   if (zoneChanged || force) {
     const prev = page.zone; page.zone = z;
     SECTIONS.forEach((id) => document.body.classList.toggle(`sec-${id}`, id === z));
-    const navId = z === 'overview' ? null : z;
+    const navId = z === 'overview' ? null : z === 'dash-data' ? 'dashboard' : z;
     $$('#nav-links a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === `#${navId}`));
     const interactive = z === 'explore' || z === 'dashboard';
     const live = interactive && (!isTouch || document.body.classList.contains('twin-touch'));
     document.body.classList.toggle('twin-live', live);
     if (twin) {
       twin.setControlsEnabled(interactive);
-      twin.setPaused(z === 'proof' || z === 'results' || z === 'faq');
+      twin.setPaused(z === 'dash-data' || z === 'proof' || z === 'results' || z === 'faq');
       twin.setHologram(0);
       if (!interactive) closeInspector();
       if (interactive && prev !== 'explore' && prev !== 'dashboard') setCamera(page.cam || 'overview');
@@ -1151,6 +1151,7 @@ function pageTick(dt, now, force = false) {
     }
     if (z === 'proof') renderProof();
     if (z === 'results') { renderResults(app.d || {}); drawHist(); }
+    if (z === 'dash-data') Object.values(charts).forEach((c) => c.draw());
     if (z === 'overview' && page.howScn > 0) howScenario(0);
     // left "How it works" mid-failure (e.g. jumped via the nav): put the simulation back to normal
     if (z !== 'overview' && z !== 'how' && page.howScn >= 1 && page.howScn <= 3) howScenario(4);
@@ -1269,6 +1270,46 @@ function drawHist() {
   }
 }
 window.addEventListener('resize', debounce(drawHist, 150));
+
+// Slide-style paging: one wheel flick = one full screen (touch and keys use CSS scroll-snap)
+const SNAP_SEL = '#overview, .step, #explore, #dashboard, #dash-data, #proof, #results, #faq';
+const pager = { lockUntil: 0, acc: 0, accAt: 0 };
+function canScrollInside(el, dy) {
+  for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    if (!/(auto|scroll)/.test(cs.overflowY) || el.scrollHeight <= el.clientHeight + 1) continue;
+    if (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0) return true;
+  }
+  return false;
+}
+function pageTo(dir) {
+  const y = window.scrollY; const H = window.innerHeight;
+  const tops = $$(SNAP_SEL).map((el) => Math.round(el.getBoundingClientRect().top + y));
+  const maxY = document.documentElement.scrollHeight - H;
+  // inside a section taller than the screen: move within it first
+  const cur = $$(SNAP_SEL).find((el) => { const r = el.getBoundingClientRect(); return r.top <= 2 && r.bottom > 2; });
+  if (cur) {
+    const r = cur.getBoundingClientRect();
+    if (dir > 0 && r.bottom > H + 4) { window.scrollTo({ top: y + Math.min(H * 0.85, r.bottom - H), behavior: 'smooth' }); return; }
+    if (dir < 0 && r.top < -4) { window.scrollTo({ top: y + Math.max(-H * 0.85, r.top), behavior: 'smooth' }); return; }
+  }
+  const target = dir > 0 ? tops.find((t) => t > y + 4) : [...tops].reverse().find((t) => t < y - 4);
+  window.scrollTo({ top: target === undefined ? (dir > 0 ? maxY : 0) : Math.min(target, maxY), behavior: 'smooth' });
+}
+window.addEventListener('wheel', (e) => {
+  if (e.ctrlKey || e.defaultPrevented || demo.running) return;
+  if (e.target.closest('.popover, .modal, .inspector, select')) return;
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+  if (Math.abs(dy) < Math.abs(e.deltaX) || canScrollInside(e.target, dy)) return;
+  e.preventDefault();
+  const now = performance.now();
+  if (now < pager.lockUntil) return;
+  if (now - pager.accAt > 250) pager.acc = 0;
+  pager.acc += dy; pager.accAt = now;
+  if (Math.abs(pager.acc) < 25) return;
+  pageTo(Math.sign(pager.acc));
+  pager.acc = 0; pager.lockUntil = now + 900;                 // one flick, one slide (ignores trackpad momentum)
+}, { passive: false });
 
 // ---------------------------------------------------------------------------
 // Voiceover + QNX proof

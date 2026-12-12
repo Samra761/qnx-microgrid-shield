@@ -13,10 +13,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/styles.css?v=8">
-<link rel="stylesheet" href="/site.css?v=1">
+<link rel="stylesheet" href="/site.css?v=3">
 <script type="importmap">{"imports":{"three":"/vendor/three-r170/build/three.module.js","three/addons/":"/vendor/three-r170/examples/jsm/"}}</script>
 <link rel="modulepreload" href="/vendor/three-r170/build/three.module.js">
-<script type="module" src="/app.js?v=10"></script>
+<script type="module" src="/app.js?v=11"></script>
 </head>
 <body>
 <div class="twin" id="twin" aria-label="3D digital twin of the hospital microgrid" role="img"></div>
@@ -153,7 +153,7 @@
       <div>
         <p class="eyebrow">Live dashboard</p>
         <h2 id="dash-title">Run the microgrid</h2>
-        <p class="muted-lead">Start a fault, load the CPU, reconnect the grid. Everything updates live.</p>
+        <p class="muted-lead">Start a fault, load the CPU, reconnect the grid.</p>
       </div>
       <div class="dash-source">
         <span class="chip rt" title="Relay thread scheduling on QNX OS 8.0"><i></i><span id="sched-badge">QNX 8.0 · FIFO 30</span></span>
@@ -240,6 +240,20 @@
         <div class="det" id="det-line">—</div>
       </div>
 
+    </div>
+  </div>
+</section>
+
+<!-- ============ Dashboard, slide 2: live data ============ -->
+<section class="sec dash dash-data" id="dash-data" aria-labelledby="data-title">
+  <div class="sec-inner">
+    <div class="dash-head">
+      <div>
+        <p class="eyebrow">Live data</p>
+        <h2 id="data-title">Waveforms and events</h2>
+      </div>
+    </div>
+    <div class="data-grid">
       <div class="panel p-charts">
         <div class="panel-head"><h3>Waveforms</h3>
           <div class="chart-legend small"><span><i class="lg-util"></i>Utility grid</span><span><i class="lg-bus"></i>Hospital bus</span></div></div>
@@ -273,9 +287,8 @@
           <ul class="event-list" id="event-list" aria-live="polite"></ul>
         </section>
       </div>
-    </div>
-
-    <div class="panel p-prefs">
+      <div class="panel p-prefs">
+        <div class="panel-head"><h3>Display and sound</h3></div>
       <div class="pref">
         <div class="sl">
           <div class="sl-head"><span>Scene brightness</span><output id="out-exposure">1.25</output></div>
@@ -288,10 +301,10 @@
       <label class="switch small"><input type="checkbox" id="opt-sfx"><span class="track"><span class="thumb"></span></span><span>Grid hum &amp; breaker sounds</span></label>
       <label class="switch small"><input type="checkbox" id="opt-pad" checked><span class="track"><span class="thumb"></span></span><span>Background music</span></label>
     </div>
+    </div>
   </div>
 </section>
 
-<!-- 5 · QNX proof -->
 <section class="sec proof" id="proof" aria-labelledby="proof-title">
   <div class="sec-inner">
     <p class="eyebrow">QNX proof</p>
