@@ -28,56 +28,34 @@
   <p id="loader-text">Initializing digital twin…</p>
 </div>
 
-<!-- Top header ------------------------------------------------------------>
+<!-- Slim top bar (48 px) --------------------------------------------------->
 <header class="hud-top glass">
   <div class="brand">
     <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7L16 2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m17.5 8-6 9h4.5l-1.5 7 6-9H16l1.5-7Z" fill="currentColor"/></svg>
-    <div>
-      <h1>QNX MICROGRID SHIELD</h1>
-      <p>Digital twin · QNX Neutrino 8.0 · x86_64</p>
-    </div>
+    <h1>QNX MICROGRID SHIELD</h1>
   </div>
-  <span class="chip rt" title="protection_relay runs SCHED_FIFO at priority 30 on a fixed-priority channel"><i></i><span id="sched-badge">SCHED_FIFO · PRIO 30</span></span>
-  <span class="state-pill" id="state-pill" data-kind="good"><i></i><span id="state-text">CONNECTING</span></span>
-  <div class="latency" title="sample → breaker command, measured with ClockCycles()">
-    <span class="lbl">TRIP LATENCY</span>
+  <span class="chip rt" title="protection_relay runs SCHED_FIFO at priority 30 on a fixed-priority channel (QNX Neutrino 8.0)"><i></i><span id="sched-badge">QNX 8.0 · FIFO 30</span></span>
+  <span class="state-pill" id="state-pill" data-kind="good" title=""><i></i><span id="state-text">CONNECTING</span></span>
+  <span class="latency" title="Sample → breaker command, measured with ClockCycles() on the QNX target (modelled in the simulator)">
+    <span class="lbl">Trip:</span>
     <span class="val mono" id="hdr-latency">— µs</span>
-    <span class="budget" id="hdr-budget">budget 20 µs</span>
-  </div>
+    <span class="budget" id="hdr-budget"></span>
+  </span>
   <div class="spacer"></div>
-  <button class="demo-btn" id="demo-btn" title="30-second autonomous judge demo (G)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z" fill="currentColor"/></svg><span>30s Judge Demo</span></button>
-  <button class="tog-btn" id="sound-btn" aria-pressed="false" title="Procedural sound effects (Web Audio, muted)" aria-label="Toggle sound effects">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="s-off" d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>SFX</span>
+  <button class="demo-btn" id="demo-btn" title="30-second autonomous judge demo with voice narration (G)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z" fill="currentColor"/></svg><span>30s Judge Demo</span></button>
+  <button class="tog-btn" id="ctl-btn" aria-pressed="false" aria-controls="dock-left" title="Fault &amp; RTOS controls">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Controls</span>
   </button>
-  <button class="tog-btn" id="voice-btn" aria-pressed="false" title="AI voiceover for the judge demo (browser speech synthesis, off)" aria-label="Toggle AI voiceover">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.8 20c.6-3.6 3.2-5.6 6.2-5.6s5.6 2 6.2 5.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="v-wave" d="M17 6.5a4 4 0 0 1 0 5M19.6 4.5a7 7 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Voice</span>
+  <button class="tog-btn" id="tel-btn" aria-pressed="false" aria-controls="dock-right" title="Oscillography &amp; protection events">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h3.5l2.5-6 4 11 3-8 1.6 3H21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Telemetry</span>
   </button>
-  <button class="tog-btn proof" id="proof-btn" title="QNX 8.0 architecture and execution proof" aria-haspopup="dialog">
+  <button class="tog-btn icon" id="voice-btn" aria-pressed="false" title="Voice &amp; audio: narration, 50 Hz hum and ambient pad" aria-label="Voice and audio">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="s-off" d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span id="voice-label">Voice Off</span>
+  </button>
+  <button class="tog-btn icon proof" id="proof-btn" title="QNX 8.0 architecture and execution proof" aria-haspopup="dialog" aria-label="QNX proof">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4 6v6c0 5 3.4 8.4 8 9.4 4.6-1 8-4.4 8-9.4V6l-8-3.2Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8.4 12 2.5 2.5 4.8-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>QNX Proof</span>
   </button>
-  <div class="mode" role="group" aria-label="Data source">
-    <button data-mode="live" id="mode-live"><i></i>LIVE QNX QEMU</button>
-    <button data-mode="sim" id="mode-sim"><i></i><span id="sim-label">VERCEL 3D SIMULATOR</span></button>
-    <button class="gear" id="mode-gear" aria-haspopup="dialog" aria-expanded="false" aria-label="Bridge settings" title="Bridge settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-    </button>
-  </div>
-  <div class="popover glass" id="bridge-pop" role="dialog" aria-label="Bridge settings" hidden>
-    <h3>Live bridge</h3>
-    <label class="check"><input type="checkbox" id="auto-detect"> Auto-detect: use the live QNX target when the bridge answers</label>
-    <label class="field"><span>Bridge URL</span><input id="bridge-url" type="url" placeholder="same origin, http://127.0.0.1:8080 or https://tunnel…" autocomplete="off" spellcheck="false"></label>
-    <label class="field"><span>Bridge token <small>(tunnel / cross-origin only)</small></span><input id="bridge-token" type="password" placeholder="printed by server.py" autocomplete="off"></label>
-    <div class="row"><button class="btn primary" id="bridge-save">Save &amp; connect</button><span class="muted small" id="bridge-status"></span></div>
-    <p class="help">Run <code>python dashboard/server.py --allow-origin https://&lt;app&gt;.vercel.app</code> next to the QEMU VM, then enter <code>http://127.0.0.1:8080</code> (or a tunnel URL plus the printed token).</p>
-  </div>
 </header>
-
-<!-- Experience switcher --------------------------------------------------->
-<nav class="mode-pills glass" aria-label="Experience">
-  <button data-xp="story" class="on"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v9m0 0-3-3m3 3 3-3M3.5 14h9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Story Scroll</button>
-  <button data-xp="free"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="8" cy="8" rx="5.5" ry="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>3D Free-Roam &amp; Zoom</button>
-  <button data-xp="demo" class="xp-demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3v10l8.5-5-8.5-5Z" fill="currentColor"/></svg>30s Auto-Demo</button>
-</nav>
 
 <!-- Scroll story ------------------------------------------------------------>
 <section class="story" id="story" aria-label="Story: how the QNX microgrid shield works">
@@ -133,21 +111,12 @@
   <div class="scroll-hint" id="scroll-hint"><span>Scroll</span><i></i></div>
 </section>
 
-<!-- Camera presets ---------------------------------------------------------->
-<nav class="cam-pills glass" aria-label="Camera viewpoints">
-  <button data-cam="overview" class="on">Overview</button>
-  <button data-cam="pcc">PCC Breaker</button>
-  <button data-cam="hospital">Hospital Load</button>
-  <button data-cam="der">PV + BESS</button>
-  <button data-cam="cinematic">Cinematic Orbit</button>
-</nav>
-
-<!-- Left dock: fault & RTOS stress console ---------------------------------->
-<aside class="dock dock-left glass" id="dock-left" aria-label="Fault and RTOS stress console">
+<!-- Left drawer: fault & RTOS controls (closed by default) ------------------->
+<aside class="dock dock-left glass collapsed" id="dock-left" aria-label="Fault and RTOS controls">
   <header class="dock-head">
-    <h2>Fault &amp; RTOS console</h2>
+    <h2>Fault &amp; RTOS Controls</h2>
     <span class="tag" id="cmd-target">→ browser model</span>
-    <button class="collapse" data-collapse="dock-left" aria-label="Collapse console">‹</button>
+    <button class="collapse" data-collapse="dock-left" aria-label="Close controls">✕</button>
   </header>
   <div class="dock-body">
     <section>
@@ -198,15 +167,29 @@
       </div>
       <div class="diag" id="sync-diag" hidden></div>
     </section>
+    <section id="scene-panel">
+      <h3>Scene</h3>
+      <div class="sl">
+        <div class="sl-head"><span>Exposure</span><output id="out-exposure">1.25</output></div>
+        <div class="sl-track"><input type="range" id="exposure" min="1" max="1.6" step="0.01" value="1.25" aria-label="Scene exposure"></div>
+      </div>
+      <label class="switch small"><input type="checkbox" id="labels-all"><span class="track"><span class="thumb"></span></span><span>Show all 3D tags <small class="muted">(default: hover / focus only)</small></span></label>
+    </section>
+    <section id="audio-panel">
+      <h3>Voice &amp; audio</h3>
+      <label class="switch small"><input type="checkbox" id="opt-voice"><span class="track"><span class="thumb"></span></span><span>Narration <small class="muted" id="voice-name">browser speech</small></span></label>
+      <label class="switch small"><input type="checkbox" id="opt-sfx"><span class="track"><span class="thumb"></span></span><span>50 Hz hum &amp; breaker SFX <small class="muted">(M)</small></span></label>
+      <label class="switch small"><input type="checkbox" id="opt-pad" checked><span class="track"><span class="thumb"></span></span><span>Ambient pad <small class="muted">(ducks under the voice)</small></span></label>
+    </section>
   </div>
 </aside>
 
-<!-- Right drawer: oscillography & telemetry --------------------------------->
-<aside class="dock dock-right glass" id="dock-right" aria-label="Oscillography and telemetry">
+<!-- Right drawer: oscillography & events (closed by default) ----------------->
+<aside class="dock dock-right glass collapsed" id="dock-right" aria-label="Oscillography and events">
   <header class="dock-head">
-    <button class="collapse" data-collapse="dock-right" aria-label="Collapse telemetry">›</button>
-    <h2>Oscillography &amp; telemetry</h2>
+    <h2>Oscillography &amp; Events</h2>
     <span class="tag mono" id="fps">— fps</span>
+    <button class="collapse" data-collapse="dock-right" aria-label="Close telemetry">✕</button>
   </header>
   <div class="dock-body">
     <div class="kpis">
@@ -241,7 +224,7 @@
   </div>
 </aside>
 
-<!-- Centre stack: synchroscope (islanded) + guided walkthrough ---------------->
+<!-- Floating cards: synchroscope (while islanded) + demo callout -------------->
 <div class="center-stack">
   <aside class="synchro-hud glass" id="synchro-hud" aria-hidden="true" aria-label="Synchroscope and phasors"></aside>
   <section class="demo-banner glass" id="demo-banner" aria-live="polite" hidden></section>
@@ -254,14 +237,56 @@
   <div id="insp-body"></div>
 </div>
 
-<div class="sim-ribbon glass" id="sim-ribbon" hidden>
-  <b>3D SIMULATOR</b> Browser model of the QNX relay at 1 kHz. Latencies are modelled, not measured with <code>ClockCycles()</code>.
-</div>
+<!-- Bottom pill dock: data source · story · camera presets · help ------------->
+<nav class="dock-pill glass" id="dock-pill" aria-label="Data source and camera">
+  <div class="mode" role="group" aria-label="Data source">
+    <button data-mode="live" id="mode-live" title="Live QNX 8.0 target in QEMU, through dashboard/server.py over SSH"><i></i>LIVE QNX QEMU</button>
+    <button data-mode="sim" id="mode-sim" title="Browser model of the relay at 1 kHz: latencies are modelled, not measured with ClockCycles()"><i></i><span id="sim-label">VERCEL SIM</span></button>
+    <button class="gear" id="mode-gear" aria-haspopup="dialog" aria-expanded="false" aria-label="Bridge settings" title="Bridge settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+  <span class="dp-sep" aria-hidden="true"></span>
+  <div class="cam-pills" role="group" aria-label="Camera viewpoints">
+    <button data-xp="story" class="xp-story" title="Scroll story: how the relay works, chapter by chapter">Story</button>
+    <button data-cam="overview" class="on">Overview</button>
+    <button data-cam="pcc">PCC Breaker</button>
+    <button data-cam="hospital">Hospital</button>
+    <button data-cam="der">PV + BESS</button>
+    <button data-cam="cinematic" title="Cinematic orbit (C)">Orbit</button>
+  </div>
+  <span class="dp-sep" aria-hidden="true"></span>
+  <button class="help-btn" id="help-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Keyboard shortcuts and about" title="Shortcuts (?)">?</button>
 
-<footer class="hud-bottom">
-  <span><kbd>G</kbd> 30s demo · <kbd>1</kbd>–<kbd>5</kbd> scenarios · <kbd>H</kbd> hogs · <kbd>R</kbd> sync re-close · <kbd>U</kbd> unsafe · <kbd>O</kbd> open PCC · <kbd>C</kbd> orbit · <kbd>M</kbd> sound · <kbd>V</kbd> voice</span>
-  <span><a href="/classic">Classic console</a> · <a href="https://github.com/Samra761/qnx-microgrid-shield" rel="noopener">GitHub</a> · educational prototype, not a certified relay</span>
-</footer>
+  <div class="popover glass" id="bridge-pop" role="dialog" aria-label="Bridge settings" hidden>
+    <h3>Live bridge</h3>
+    <label class="check"><input type="checkbox" id="auto-detect"> Auto-detect: use the live QNX target when the bridge answers</label>
+    <label class="field"><span>Bridge URL</span><input id="bridge-url" type="url" placeholder="same origin, http://127.0.0.1:8080 or https://tunnel…" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>Bridge token <small>(tunnel / cross-origin only)</small></span><input id="bridge-token" type="password" placeholder="printed by server.py" autocomplete="off"></label>
+    <div class="row"><button class="btn primary" id="bridge-save">Save &amp; connect</button><span class="muted small" id="bridge-status"></span></div>
+    <p class="help">Run <code>python dashboard/server.py --allow-origin https://&lt;app&gt;.vercel.app</code> next to the QEMU VM, then enter <code>http://127.0.0.1:8080</code> (or a tunnel URL plus the printed token).</p>
+  </div>
+
+  <div class="popover glass help-pop" id="help-pop" role="dialog" aria-label="Keyboard shortcuts" hidden>
+    <h3>Keyboard</h3>
+    <ul class="keys">
+      <li><kbd>G</kbd><span>30s judge demo</span></li>
+      <li><kbd>1</kbd>–<kbd>5</kbd><span>scenarios</span></li>
+      <li><kbd>H</kbd><span>CPU hogs</span></li>
+      <li><kbd>R</kbd><span>sync-check re-close</span></li>
+      <li><kbd>U</kbd><span>unsafe re-close</span></li>
+      <li><kbd>O</kbd><span>open PCC</span></li>
+      <li><kbd>C</kbd><span>cinematic orbit</span></li>
+      <li><kbd>[</kbd> <kbd>]</kbd><span>controls · telemetry</span></li>
+      <li><kbd>V</kbd><span>narration</span></li>
+      <li><kbd>M</kbd><span>hum &amp; SFX</span></li>
+      <li><kbd>Esc</kbd><span>close / exit demo</span></li>
+      <li><kbd>?</kbd><span>this panel</span></li>
+    </ul>
+    <p class="help" id="sim-ribbon"><b>3D SIMULATOR</b> Browser model of the QNX relay at 1 kHz. Latencies are modelled, not measured with <code>ClockCycles()</code>.</p>
+    <p class="help"><a href="/classic">Classic console</a> · <a href="https://github.com/Samra761/qnx-microgrid-shield" rel="noopener">GitHub</a> · educational prototype, not a certified relay</p>
+  </div>
+</nav>
 
 <!-- Fault capture modal (COMTRADE) -->
 <div class="modal" id="capture-modal" role="dialog" aria-modal="true" aria-labelledby="cap-title" hidden>

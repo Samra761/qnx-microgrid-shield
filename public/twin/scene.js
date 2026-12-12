@@ -42,6 +42,9 @@ export const STORY_KEYS = [
   { pos: [-57, 38, 62], target: [-3, 2, -2] },
 ];
 export const ASSET_VIEW = { utility: 'utility', pcc: 'pcc', bus: 'bus', hospital: 'hospital', ev: 'ev', der: 'der' };
+// camera preset → the asset whose 3D tag is shown while that view is active
+const PRESET_FOCUS = { pcc: 'pcc', hospital: 'hospital', der: 'der', utility: 'utility', bus: 'bus', ev: 'ev' };
+export const EXPOSURE = { min: 1.0, max: 1.6, default: 1.25 };
 const PCC_POS = new THREE.Vector3(-8, 0.36, 0);
 
 const sgn = (x, dp) => { const a = Math.abs(x).toFixed(dp); return Number(a) === 0 ? a : (x > 0 ? '+' : '−') + a; };
@@ -79,6 +82,9 @@ export class Twin {
     this.lastScreen = 0;
     this.lastLabels = 0;
     this.viewOff = { x: 0, y: 0, tx: 0, ty: 0 };   // projection-centre shift into the free HUD area
+    this.focusLabel = null;      // asset tag shown for the current camera focus / demo stage
+    this.labelsAll = false;      // "show all 3D tags" (Controls drawer)
+    this.labelKey = '';
 
     this.initRenderer();
     this.initScene();
@@ -98,7 +104,7 @@ export class Twin {
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
     r.setPixelRatio(this.pixelRatio);
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 0.92;
+    r.toneMappingExposure = EXPOSURE.default;          // adjustable from the Controls drawer
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.shadowMap.autoUpdate = false;          // static yard: re-render shadows only when the breaker moves
@@ -113,12 +119,12 @@ export class Twin {
 
   initScene() {
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x040711, 0.0072);
+    scene.fog = new THREE.FogExp2(0x0a1426, 0.0052);      // lighter, thinner haze so distant assets keep their contrast
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     scene.environment = this.envTex;
-    scene.environmentIntensity = 0.3;      // non-reflective materials
+    scene.environmentIntensity = 1.35;     // studio-style image-based fill for every PBR surface
     this.scene = scene;
 
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 1500);
@@ -131,16 +137,27 @@ export class Twin {
     this.controls.autoRotateSpeed = 0.55;
     this.controls.addEventListener('start', () => { this.tween = null; });
 
-    scene.add(new THREE.HemisphereLight(0x4057a8, 0x05060c, 0.9));
-    const moon = new THREE.DirectionalLight(0xa9c1ff, 2.2);
-    moon.position.set(-35, 60, 30);
-    moon.castShadow = true;
-    moon.shadow.mapSize.set(2048, 2048);
-    const sc = moon.shadow.camera;
+    // ---- studio lighting -------------------------------------------------
+    // sky / ground fill: cool sky-blue from above, slate bounce from the deck
+    this.hemi = new THREE.HemisphereLight(0x38bdf8, 0x1e293b, 1.1);
+    scene.add(this.hemi);
+    // crisp cool-white key light with soft shadows
+    const key = new THREE.DirectionalLight(0xeef6ff, 2.2);
+    key.position.set(-35, 60, 30);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    const sc = key.shadow.camera;
     sc.left = -48; sc.right = 48; sc.top = 40; sc.bottom = -40; sc.near = 10; sc.far = 140;
-    moon.shadow.bias = -0.0004;
-    scene.add(moon);
-    const rim = new THREE.DirectionalLight(0x6a5cff, 0.8);
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
+    scene.add(key);
+    this.keyLight = key;
+    // soft front fill from the default camera side, so faces turned away from the key do not go black
+    const fill = new THREE.DirectionalLight(0xcfe3ff, 0.45);
+    fill.position.set(-60, 22, 70);
+    scene.add(fill);
+    // violet rim separates silhouettes from the sky
+    const rim = new THREE.DirectionalLight(0x8b7cff, 0.55);
     rim.position.set(40, 25, -40);
     scene.add(rim);
 
@@ -174,7 +191,10 @@ export class Twin {
     this.outline.hiddenEdgeColor.set('#0a3a52');
     this.outline.enabled = false;            // only pay for the outline pass while something is selected
     this.composer.addPass(this.outline);
-    this.bloom = new UnrealBloomPass(size, 0.62, 0.42, 0.88);
+    // Bloom thresholds the linear HDR frame (before tone mapping / exposure), so
+    // with studio lighting the threshold sits above lit metal: only emissive
+    // conductors, rings and beacons glow, and close-ups no longer white out.
+    this.bloom = new UnrealBloomPass(size, 0.6, 0.42, 0.98);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
   }
@@ -183,9 +203,11 @@ export class Twin {
   buildWorld() {
     const M = createMaterials();
     this.M = M;
+    this.brightenMaterials(M);
     const platform = buildPlatform(M);
     this.scene.add(platform.group);
     this.platform = platform;
+    this.brightenDeck(platform.group);
 
     const assets = {
       utility: buildUtility(M), pcc: buildPcc(M), bus: buildBus(M),
@@ -212,6 +234,10 @@ export class Twin {
       for (const m of mats) if (m && m.userData && m.userData.reflect) this.reflective.add(m);
     });
     for (const m of this.reflective) { m.envMap = this.envTex; m.envMapIntensity = m.userData.reflect * this.reflectScale; m.needsUpdate = true; }
+    // the tower's curtain wall is a near-mirror: at close range it reflected the
+    // studio environment's light panels and bloomed to white. Keep it tinted glass.
+    const hg = assets.hospital.parts.glassMat;
+    hg.envMapIntensity = 0.16; hg.roughness = 0.2; hg.color.set(0x0c1a2e);
 
     // flow network
     const flow = new FlowNetwork(this.scene);
@@ -292,12 +318,13 @@ export class Twin {
     this.scene.add(this.pccArcLight);
 
     this.buildClouds();
+    this.buildAccentLights();
 
     // labels (clickable: fly to the asset and open the inspector)
     this.labelObjs = [];
     const mk = (id, pos) => {
       const div = document.createElement('div');
-      div.className = 'twin-label';
+      div.className = 'twin-label';        // hidden until hovered, selected or focused (see updateLabelVisibility)
       div.dataset.asset = id;
       div.setAttribute('role', 'button');
       div.tabIndex = 0;
@@ -306,7 +333,10 @@ export class Twin {
       div.addEventListener('click', activate);
       div.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(e); } });
       div.addEventListener('pointerenter', () => this.setHover(id));
-      div.addEventListener('pointerleave', () => this.setHover(null));
+      div.addEventListener('pointerleave', (e) => {
+        if (e.relatedTarget !== this.renderer.domElement) this.pointer = null;
+        this.setHover(null);
+      });
       const obj = new CSS2DObject(div);
       obj.position.set(...pos);
       this.scene.add(obj);
@@ -369,7 +399,10 @@ export class Twin {
     const el = this.renderer.domElement;
     let down = null;
     el.addEventListener('pointermove', (e) => { this.pointer = { x: e.clientX, y: e.clientY }; });
-    el.addEventListener('pointerleave', () => { this.pointer = null; this.setHover(null); });
+    el.addEventListener('pointerleave', (e) => {
+      if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.twin-label')) return;   // moved onto the asset's own tag
+      this.pointer = null; this.setHover(null);
+    });
     el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
     el.addEventListener('pointerup', (e) => {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
@@ -390,6 +423,7 @@ export class Twin {
   // Select an asset: outline it and fly the camera to its framing.
   select(id, fly = true) {
     this.selected = id;
+    this.updateLabelVisibility();
     this.outline.selectedObjects = id ? [this.assets[id].group] : [];
     this.outline.enabled = !!id;
     if (id && fly && ASSET_VIEW[id]) this.flyTo(ASSET_VIEW[id], 1.4);
@@ -403,6 +437,7 @@ export class Twin {
     this.outline.selectedObjects = show ? [this.assets[show].group] : [];
     this.outline.enabled = !!show;
     Object.entries(this.labelEls).forEach(([k, el]) => el.classList.toggle('hot', k === id));
+    this.updateLabelVisibility();
     this.onHover(id);
   }
 
@@ -410,6 +445,7 @@ export class Twin {
   flyTo(name, duration = 1.6) {
     const p = PRESETS[name];
     if (!p) return;
+    this.setFocusLabel(PRESET_FOCUS[name] || null);
     this.controls.autoRotate = !!p.orbit && !this.reduceMotion;
     const target = new THREE.Vector3(...p.target);
     // portrait / narrow screens: back the camera off so the whole asset fits
@@ -516,6 +552,122 @@ export class Twin {
   }
 
   setAutoOrbit(on) { this.controls.autoRotate = on && !this.reduceMotion; }
+
+  // ---- brightness / labels API ----------------------------------------------
+  setExposure(v) {
+    const x = Math.max(EXPOSURE.min, Math.min(EXPOSURE.max, Number(v) || EXPOSURE.default));
+    this.renderer.toneMappingExposure = x;
+    return x;
+  }
+
+  // Show one asset's 3D tag (camera focus / active demo stage); null hides it.
+  setFocusLabel(id) {
+    this.focusLabel = id && this.labelEls && this.labelEls[id] ? id : null;
+    this.updateLabelVisibility();
+  }
+
+  setLabelsAll(on) {
+    this.labelsAll = !!on;
+    this.updateLabelVisibility();
+  }
+
+  updateLabelVisibility() {
+    if (!this.labelEls) return;
+    const show = new Set([this.hovered, this.selected, this.focusLabel].filter(Boolean));
+    const key = this.labelsAll ? 'all' : [...show].sort().join(',');
+    if (key === this.labelKey) return;
+    this.labelKey = key;
+    for (const [k, el] of Object.entries(this.labelEls)) {
+      el.classList.toggle('show', this.labelsAll || show.has(k));
+      el.classList.toggle('focus', k === this.focusLabel || k === this.selected);
+    }
+  }
+
+  // ---- materials + local lights ---------------------------------------------
+  // Lift the dark slate albedos so transformer fins, pylon lattice, PV glass
+  // and the parked EVs read as crisp silhouettes against the deck.
+  brightenMaterials(M) {
+    M.platform.color.set(0x1e293b);
+    M.platform.roughness = 0.7;
+    M.concrete.color.set(0x334155);
+    M.steelDark.color.set(0x2a3448);
+    M.steel.color.set(0x56627a);
+    M.rubber.color.set(0x151a22);
+    // satin, not polished: anisotropic GGX on thin mullions / fins made tiny
+    // specular hot spots (>> 1.0 HDR) that bloom smeared into a white veil
+    M.steelLight.roughness = 0.42; M.steelLight.anisotropy = 0;
+    M.steel.roughness = 0.38; M.steel.anisotropy = 0.3;
+    for (const m of [M.steelLight, M.steel]) m.needsUpdate = true;
+  }
+
+  // Substation deck: #1e293b → #2a3950 with a subtle tile grid, less mirror-like
+  brightenDeck(group) {
+    let top = null;
+    group.traverse((o) => { if (o.isMesh && o.material && o.material.map && !top) top = o; });
+    if (!top) return;
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 704;
+    const g = c.getContext('2d');
+    g.fillStyle = '#2a3950'; g.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 2400; i++) {                                   // brushed concrete speckle
+      g.fillStyle = `rgba(255,255,255,${(Math.random() * 0.035).toFixed(3)})`;
+      g.fillRect(Math.random() * c.width, Math.random() * c.height, 30 + Math.random() * 30, 1);
+    }
+    g.strokeStyle = 'rgba(186,214,255,0.26)'; g.lineWidth = 4;        // 64 px tiles (thick enough to survive mipmapping)
+    for (let x = 0; x <= c.width; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, c.height); g.stroke(); }
+    for (let y = 0; y <= c.height; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); }
+    g.strokeStyle = 'rgba(125,211,252,0.38)'; g.lineWidth = 6;        // every 4th line a little brighter
+    for (let x = 0; x <= c.width; x += 256) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, c.height); g.stroke(); }
+    for (let y = 0; y <= c.height; y += 256) { g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    const old = top.material.map;
+    if (old) { tex.wrapS = old.wrapS; tex.wrapT = old.wrapT; tex.repeat.copy(old.repeat); tex.offset.copy(old.offset); old.dispose(); }
+    const m = top.material;
+    m.map = tex;
+    m.color.set(0xffffff);                 // albedo now comes from the texture alone
+    m.metalness = 0.12;
+    m.roughness = 0.72;                    // matte concrete: no sheen washing out the grid
+    if ('clearcoat' in m) { m.clearcoat = 0.08; m.clearcoatRoughness = 0.5; }
+    m.envMapIntensity = 0.18;
+    m.needsUpdate = true;
+  }
+
+  // Soft spot lights over each area of the yard, placed from the asset bounds
+  // so they follow the models. Intensity scales with distance² (physical units).
+  buildAccentLights() {
+    const box = new THREE.Box3(); const c = new THREE.Vector3(); const s = new THREE.Vector3();
+    const spot = (name, color, center, height, angle, strength) => {
+      const l = new THREE.SpotLight(color, 1, 0, angle, 0.85, 2);
+      l.position.set(center.x, center.y + height, center.z + height * 0.25);
+      l.target.position.copy(center);
+      l.intensity = strength * l.position.distanceTo(center) ** 2;
+      l.userData.base = l.intensity;
+      l.name = name;
+      this.scene.add(l, l.target);
+      return l;
+    };
+    const boundsOf = (obj) => { box.setFromObject(obj); box.getCenter(c); box.getSize(s); return { center: c.clone(), size: s.clone(), top: box.max.y }; };
+    const A = this.assets;
+    const U = boundsOf(A.utility.group);
+    const H = boundsOf(A.hospital.group);
+    const D = boundsOf(A.der.group);
+    const E = boundsOf(A.ev.group);
+    const lv = A.utility.parts.lvOut;                                  // transformer low-voltage bushing
+    const xfmr = new THREE.Vector3(lv.x, 1.5, lv.z);
+    this.accents = {
+      deck: spot('deck', 0xeef6ff, new THREE.Vector3(0, 0.4, 0), 34, 0.8, 0.3),
+      transformer: spot('transformer', 0xfff1dc, xfmr, 14, 0.5, 0.5),
+      hospital: spot('hospital', 0xe0f2fe, new THREE.Vector3(H.center.x, H.size.y * 0.35, H.center.z), H.top + 6, 0.45, 0.7),
+      pv: spot('pv', 0xfff7e0, new THREE.Vector3(D.center.x, 0.6, D.center.z), 16, 0.7, 0.55),
+      ev: spot('ev', 0xd6faff, new THREE.Vector3(E.center.x, 0.6, E.center.z), 14, 0.65, 0.6),
+    };
+    // a cool kicker on the lattice pylon so its silhouette reads against the sky
+    const pylon = new THREE.PointLight(0x9cc9ff, 1, 0, 2);
+    pylon.position.set(U.center.x + 6, U.top * 0.7, U.center.z + 8);
+    pylon.intensity = 0.8 * 14 * 14;
+    this.scene.add(pylon);
+  }
 
   // Put the projection centre in the middle of the screen area that the HUD
   // leaves free ({x0, y0, x1, y1} in CSS px), so the focused asset is never
@@ -769,7 +921,7 @@ export class Twin {
     setGlow(H.padRingMat, open ? COLORS.violet : COLORS.emerald, 2.4 + beat);
     setGlow(H.signMat, lifeCol, 3.0);
     setGlow(H.entranceMat, lifeCol, 1.8);
-    const winTarget = hosOn ? (this.t - this.events.trip < 0.35 ? 0.1 + Math.random() * 0.4 : 0.62) : 0.03;
+    const winTarget = hosOn ? (this.t - this.events.trip < 0.35 ? 0.08 + Math.random() * 0.3 : 0.45) : 0.03;   // lit windows stay under the bloom threshold up close
     H.glassMat.emissiveIntensity += (winTarget - H.glassMat.emissiveIntensity) * Math.min(1, dt * 8);
     this.hospLight.color.copy(lifeCol);
 
