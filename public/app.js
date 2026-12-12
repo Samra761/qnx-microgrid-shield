@@ -112,7 +112,15 @@ function webglAvailable() {
 
 async function loadTwin() {
   if (!webglAvailable()) throw new Error('WebGL is not available in this browser');
-  const mod = await import('./twin/scene.js');
+  // A dropped connection (CDN hiccup, a deploy switching over) fails the whole
+  // module graph for this page load, so retry once with a fresh URL first.
+  let mod;
+  try { mod = await import('./twin/scene.js'); }
+  catch (e) {
+    console.warn('3D engine load failed, retrying', e);
+    await new Promise((r) => setTimeout(r, 800));
+    mod = await import(`./twin/scene.js?retry=${Date.now()}`);
+  }
   twin = new mod.Twin($('#twin'), {
     onSelect: (id) => (id ? openInspector(id, { fly: false }) : closeInspector()),
     onFps: (f) => { $('#fps').textContent = `${Math.round(f)} fps`; },
@@ -130,11 +138,23 @@ async function loadTwin() {
 }
 
 loadTwin().then(() => {
+  try { sessionStorage.removeItem('mgs.twinReload'); } catch { /* ignore */ }
   $('#loader').classList.add('done');
   setTimeout(() => $('#loader').remove(), 800);
 }).catch((e) => {
   console.error(e);
-  $('#loader-text').innerHTML = `3D engine unavailable (${escapeHtml(e.message || e)}).<br>The controls still work. <a href="/classic">Open the classic console</a>.`;
+  // network-type failure: reload the page once (a fresh page gets a fresh module map)
+  const netFail = /fetch|import|network|load/i.test(String(e && e.message));
+  let reloaded = false;
+  try { reloaded = sessionStorage.getItem('mgs.twinReload') === '1'; } catch { /* ignore */ }
+  if (netFail && !reloaded) {
+    try { sessionStorage.setItem('mgs.twinReload', '1'); } catch { /* ignore */ }
+    $('#loader-text').textContent = 'Network hiccup loading the 3D engine, reloading…';
+    setTimeout(() => location.reload(), 700);
+    return;
+  }
+  $('#loader-text').innerHTML = `3D engine unavailable (${escapeHtml(e.message || e)}).<br>The controls still work. <button class="btn primary" id="twin-retry">Retry</button> or <a href="/classic">open the classic console</a>.`;
+  $('#twin-retry')?.addEventListener('click', () => { try { sessionStorage.removeItem('mgs.twinReload'); } catch { /* ignore */ } location.reload(); });
   $('.loader-ring').hidden = true;
   setTimeout(() => $('#loader').classList.add('done'), 4500);
 });
