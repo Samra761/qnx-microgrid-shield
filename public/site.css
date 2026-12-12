@@ -558,3 +558,4 @@ html:has(body.demo-on) { overflow: hidden; scroll-snap-type: none; }
 
 
 .hero, .step, .explore, .dash, .proof, .results, .faq { box-sizing: border-box; }
+.faq-col { min-width: 0; }

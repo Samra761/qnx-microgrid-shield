@@ -185,7 +185,7 @@ export class Twin {
   initPost() {
     const size = new THREE.Vector2(1, 1);
     // multisampled HDR target: the renderer's own antialias does not apply inside the composer
-    const msaa = 4;                                   // three r170 is WebGL2-only
+    const msaa = 0;                                   // multisampled HDR targets render black on some GPUs (SwiftShader); sharpness comes from the adaptive pixel ratio
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: msaa }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.outline = new OutlinePass(size, this.scene, this.camera);
@@ -688,23 +688,32 @@ export class Twin {
   // Put the projection centre in the middle of the screen area that the HUD
   // leaves free ({x0, y0, x1, y1} in CSS px), so the focused asset is never
   // hidden behind a dock, the synchroscope or the walkthrough banner.
-  setFocusRect(r) {
+  // Frame the scene inside a screen rectangle: shift it there and, if the rectangle is
+  // smaller than the screen, scale the whole picture down so nothing is cut off.
+  // fit: 'height' (background shots: may overflow sideways) | 'both' (a window: fits fully)
+  setFocusRect(r, fit = 'height') {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    if (!r) { this.viewOff.tx = 0; this.viewOff.ty = 0; return; }
-    this.viewOff.tx = w / 2 - (r.x0 + r.x1) / 2;
-    this.viewOff.ty = h / 2 - (r.y0 + r.y1) / 2;
+    const o = this.viewOff;
+    if (!r) { o.tx = 0; o.ty = 0; o.ts = 1; return; }
+    const rw = Math.max(1, r.x1 - r.x0); const rh = Math.max(1, r.y1 - r.y0);
+    const ts = Math.max(0.45, Math.min(1, fit === 'both' ? Math.min(rw / w, rh / h) * 1.04 : (rh / h) * 1.06));
+    o.ts = ts;
+    o.tx = w / 2 - (r.x0 + r.x1) / 2;
+    o.ty = h / 2 - (r.y0 + r.y1) / 2;
   }
 
   applyViewOffset(dt) {
     const o = this.viewOff;
+    if (o.s === undefined) { o.s = 1; o.ts = o.ts ?? 1; }
     const k = dt === null ? 1 : Math.min(1, dt * 4);
-    const nx = o.x + (o.tx - o.x) * k; const ny = o.y + (o.ty - o.y) * k;
-    if (dt !== null && Math.abs(nx - o.x) < 0.05 && Math.abs(ny - o.y) < 0.05 && this.camera.view) return;
-    o.x = nx; o.y = ny;
+    const nx = o.x + (o.tx - o.x) * k; const ny = o.y + (o.ty - o.y) * k; const ns = o.s + (o.ts - o.s) * k;
+    if (dt !== null && Math.abs(nx - o.x) < 0.05 && Math.abs(ny - o.y) < 0.05 && Math.abs(ns - o.s) < 0.0002 && this.camera.view) return;
+    o.x = nx; o.y = ny; o.s = ns;
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    this.camera.setViewOffset(w, h, o.x, o.y, w, h);
+    this.camera.zoom = ns;                       // < 1 pulls the whole picture back to fit the rectangle
+    this.camera.setViewOffset(w, h, o.x, o.y, w, h);   // (also updates the projection matrix)
   }
 
   resize() {

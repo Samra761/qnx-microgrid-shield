@@ -213,12 +213,14 @@ function updateFocusRect() {
   const navB = $('#nav').getBoundingClientRect().bottom;
   if (demo.running) {
     const b = $('#demo-banner').getBoundingClientRect();
-    twin.setFocusRect({ x0: 0, x1: W, y0: navB, y1: b.height ? b.top - 8 : H });
+    const hud = $('#synchro-hud');
+    const hx = hud.classList.contains('on') && W >= 760 ? hud.getBoundingClientRect().left - 12 : W;
+    twin.setFocusRect({ x0: 0, x1: hx, y0: navB + 8, y1: b.height ? b.top - 12 : H });
     return;
   }
   const z = page.zone;
   if (W < 760) {
-    if (z === 'dashboard') { const r = $('#dash-view').getBoundingClientRect(); twin.setFocusRect({ x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }); return; }
+    if (z === 'dashboard') { const r = $('#dash-view').getBoundingClientRect(); twin.setFocusRect({ x0: r.left, x1: r.right, y0: r.top + 40, y1: r.bottom }, 'both'); return; }
     const card = z === 'how' ? $('.step.on .step-card') : null;
     const y1 = card ? card.getBoundingClientRect().top - 8 : z === 'overview' ? $('#facts').getBoundingClientRect().top : H * 0.62;
     twin.setFocusRect({ x0: 0, x1: W, y0: navB, y1: Math.max(navB + 140, y1) });
@@ -240,7 +242,7 @@ function updateFocusRect() {
   }
   if (z === 'dashboard') {
     const r = $('#dash-view').getBoundingClientRect();
-    twin.setFocusRect({ x0: r.left, x1: r.right, y0: Math.max(r.top, 0), y1: Math.min(r.bottom, H) });
+    twin.setFocusRect({ x0: r.left + 8, x1: r.right - 8, y0: Math.max(r.top, 0) + 40, y1: Math.min(r.bottom, H) - 8 }, 'both');
     return;
   }
   twin.setFocusRect(null);
