@@ -556,22 +556,5 @@ html:has(body.demo-on) { overflow: hidden; scroll-snap-type: none; }
   .dash #sync-panel .btn-row .btn { height: 34px; } .dash #sync-panel .btn-row .btn.primary { height: 38px; }
 }
 
-/* Right-edge screen navigator */
-.slide-rail { position: fixed; z-index: 28; right: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.sr-arrow { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(148, 170, 255, .2);
-  background: rgba(6, 10, 22, .55); color: var(--text-2); cursor: pointer; transition: color .2s, border-color .2s, opacity .2s; }
-.sr-arrow svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.sr-arrow:hover { color: var(--text); border-color: rgba(148, 170, 255, .45); }
-.sr-arrow:disabled { opacity: .25; pointer-events: none; }
-.sr-dots { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; }
-.sr-dot { position: relative; width: 20px; height: 16px; padding: 0; border: 0; background: none; cursor: pointer; }
-.sr-dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
-  background: rgba(201, 211, 232, .35); transition: transform .3s var(--ease), background .3s; }
-.sr-dot:hover::before { background: rgba(201, 211, 232, .8); }
-.sr-dot.on::before { background: var(--cyan); transform: scale(1.5); }
-.sr-dot span { position: absolute; right: 26px; top: 50%; transform: translate(6px, -50%); white-space: nowrap; padding: 4px 9px; border-radius: 8px;
-  font-size: 12px; color: var(--text); background: rgba(6, 10, 22, .85); border: 1px solid var(--border); opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s var(--ease); }
-.sr-dot:hover span, .sr-dot:focus-visible span { opacity: 1; transform: translate(0, -50%); }
-body.demo-on .slide-rail { opacity: 0; pointer-events: none; }
-@media (max-width: 760px) { .slide-rail { display: none; } }
+
 .hero, .step, .explore, .dash, .proof, .results, .faq { box-sizing: border-box; }

@@ -1330,29 +1330,7 @@ window.addEventListener('keydown', (e) => {
   pageStep(down ? 1 : -1);
 });
 
-// Right-edge navigator: up / one dot per screen / down
-const RAIL_LABELS = ['Overview', 'Normal operation', 'Grid fails', 'Relay trips', 'Hospital keeps power', 'Safe reconnect', 'Digital twin', 'Dashboard', 'Live data', 'QNX proof', 'Results', 'FAQ'];
-const rail = document.createElement('nav');
-rail.className = 'slide-rail'; rail.setAttribute('aria-label', 'Screens');
-rail.innerHTML = `<button class="sr-arrow" data-dir="-1" aria-label="Previous screen"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
-  <div class="sr-dots">${$$(SNAP_SEL).map((_, i) => `<button class="sr-dot" data-i="${i}" aria-label="${RAIL_LABELS[i] || `Screen ${i + 1}`}"><span>${RAIL_LABELS[i] || ''}</span></button>`).join('')}</div>
-  <button class="sr-arrow" data-dir="1" aria-label="Next screen"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>`;
-document.body.appendChild(rail);
-rail.querySelectorAll('.sr-arrow').forEach((b) => b.addEventListener('click', () => pageStep(Number(b.dataset.dir))));
-rail.querySelectorAll('.sr-dot').forEach((b) => b.addEventListener('click', () => {
-  const el = $$(SNAP_SEL)[Number(b.dataset.i)];
-  window.scrollTo({ top: Math.round(el.getBoundingClientRect().top + window.scrollY), behavior: 'smooth' });
-}));
-function updateRail() {
-  const els = $$(SNAP_SEL); const mid = window.innerHeight * 0.5;
-  let cur = 0;
-  els.forEach((el, i) => { if (el.getBoundingClientRect().top <= mid) cur = i; });
-  rail.querySelectorAll('.sr-dot').forEach((d, i) => d.classList.toggle('on', i === cur));
-  rail.querySelector('[data-dir="-1"]').disabled = cur === 0 && window.scrollY < 4;
-  rail.querySelector('[data-dir="1"]').disabled = window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 4;
-}
-window.addEventListener('scroll', updateRail, { passive: true });
-updateRail();
+
 window.addEventListener('wheel', (e) => {
   if (e.ctrlKey || e.defaultPrevented || demo.running) return;
   if (e.target.closest('.popover, .modal, .inspector, select')) return;
