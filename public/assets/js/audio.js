@@ -269,16 +269,24 @@ export class Soundscape {
 // ---------------------------------------------------------------------------
 // Narrator
 // ---------------------------------------------------------------------------
-// Most natural voices first. Names differ per OS / browser, so match loosely.
+// Deep, warm, natural male narrators first (names differ per OS / browser, so
+// match loosely). Edge ships the Microsoft "Online (Natural)" neural voices,
+// Chrome ships Google UK English Male, macOS / iOS ship Daniel, Alex, Aaron.
 const VOICE_PREFS = [
-  /^Google UK English Female$/i,
-  /Microsoft Aria Online/i,
-  /Microsoft Jenny Online/i,
-  /Microsoft (Sonia|Libby|Emma|Ava) Online/i,
-  /^Samantha$/i,
-  /^(Ava|Allison|Susan|Serena)( \(Premium\)| \(Enhanced\))?$/i,
-  /Google US English/i,
+  /Microsoft Andrew.*Online/i,
+  /Microsoft Brian.*Online/i,
+  /Microsoft Guy.*Online/i,
+  /Microsoft Christopher.*Online/i,
+  /Microsoft (Davis|Eric|Roger|Steffan|Tony|Jason).*Online/i,
+  /Microsoft (Ryan|Thomas|Oliver|Elliot).*Online/i,          // en-GB neural
+  /^Google UK English Male$/i,
+  /^(Daniel|Arthur|Oliver)( \((Premium|Enhanced)\))?$/i,     // Apple en-GB
+  /^(Alex|Aaron|Evan|Nathan|Tom|Fred)( \((Premium|Enhanced)\))?$/i,
+  /Microsoft (Mark|David|George|James|Richard)\b/i,          // Windows desktop (SAPI) male
 ];
+const MALE = /\b(male|man|andrew|brian|guy|christopher|davis|eric|roger|steffan|tony|jason|ryan|thomas|oliver|elliot|daniel|arthur|alex|aaron|evan|nathan|tom|fred|mark|david|george|james|richard|liam|william|connor|mitchell|prabhat|ravi)\b/i;
+const FEMALE = /\b(female|woman|aria|jenny|sonia|libby|emma|ava|samantha|susan|serena|allison|zira|hazel|karen|moira|tessa|victoria|fiona|kate|michelle|natasha|clara|heera|neerja)\b/i;
+export const isMaleVoice = (v) => !!v && MALE.test(v.name) && !FEMALE.test(v.name);
 
 function speakable(text) {
   return String(text)
@@ -304,8 +312,9 @@ export class Narrator {
     this.synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
     this.on = false;
     this.voice = null;
-    this.rate = 1.02;
-    this.pitch = 1.0;
+    this.rate = 0.98;             // unhurried, confident delivery
+    this.pitch = 0.88;            // a touch deeper: warm baritone
+    this.preferred = '';          // voice name picked by the visitor (Controls drawer)
     this.queue = [];
     this.current = null;          // keep a reference: Chrome can GC an utterance and drop onend
     this.busyUntil = 0;           // fallback in case onend never fires
@@ -313,6 +322,7 @@ export class Narrator {
     this.onSpeaking = () => {};   // (bool) → duck the soundscape
     this.onBlocked = () => {};
     this.onVoice = () => {};
+    this.onVoices = () => {};     // (list) → refresh the voice picker
     if (this.synth) {
       this.pickVoice();
       this.synth.addEventListener?.('voiceschanged', () => this.pickVoice());
@@ -321,17 +331,29 @@ export class Narrator {
 
   get supported() { return !!this.synth; }
 
-  pickVoice() {
+  // English voices, best male narrators first (for the voice picker).
+  get voices() {
+    if (!this.synth) return [];
     const vs = this.synth.getVoices().filter((v) => /^en([-_]|$)/i.test(v.lang));
-    let pick = null;
-    for (const re of VOICE_PREFS) { pick = vs.find((v) => re.test(v.name)); if (pick) break; }
-    pick = pick
-      || vs.find((v) => /en[-_]US/i.test(v.lang) && /natural|neural|online|premium|enhanced/i.test(v.name))
-      || vs.find((v) => /natural|neural|online|premium|enhanced/i.test(v.name))
-      || vs.find((v) => /en[-_]GB/i.test(v.lang) && /google/i.test(v.name))
-      || vs.find((v) => /en[-_]US/i.test(v.lang))
-      || vs[0] || null;
+    const rank = (v) => {
+      const i = VOICE_PREFS.findIndex((re) => re.test(v.name));
+      if (i >= 0) return i;
+      if (isMaleVoice(v)) return /natural|neural|online|premium|enhanced/i.test(v.name) ? 50 : 60;
+      return /natural|neural|online|premium|enhanced/i.test(v.name) ? 70 : 80;
+    };
+    return vs.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  }
+
+  pickVoice() {
+    const vs = this.voices;
+    const pick = (this.preferred && vs.find((v) => v.name === this.preferred)) || vs[0] || null;
+    this.onVoices(vs);
     if (pick !== this.voice) { this.voice = pick; this.onVoice(pick); }
+  }
+
+  setPreferred(name) {
+    this.preferred = name || '';
+    this.pickVoice();
   }
 
   get voiceName() { return this.voice ? this.voice.name : 'default voice'; }

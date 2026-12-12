@@ -17,7 +17,7 @@ import { Synchroscope } from './assets/js/sync.js';
 import { EventLog } from './assets/js/events.js';
 import { computeFlow, stepSoc } from './assets/js/powerflow.js';
 import { buildCapture, CaptureModal } from './assets/js/comtrade.js';
-import { Soundscape, Narrator } from './assets/js/audio.js';
+import { Soundscape, Narrator, isMaleVoice } from './assets/js/audio.js';
 import { SynchroHud } from './assets/js/synchrohud.js';
 import { GuidedDemo } from './assets/js/demo.js';
 
@@ -52,7 +52,8 @@ const voice = new Narrator();
 let twin = null;
 // Audio preference: narration + soundscape switch on automatically with the judge demo
 // unless the visitor muted them (remembered across visits).
-const audioPref = { on: store.get('mgs.audio', true), pad: store.get('mgs.pad', true) };
+const audioPref = { on: store.get('mgs.audio', true), pad: store.get('mgs.pad', true), voice: store.get('mgs.voice', '') };
+voice.setPreferred(audioPref.voice);
 const exposurePref = store.get('mgs.exposure', 1.25);
 
 // ---------------------------------------------------------------------------
@@ -885,6 +886,26 @@ async function toggleSound() {
 }
 voice.onSpeaking = (on) => sound.duck(on);
 voice.onVoice = () => renderAudioUi();
+// Voice picker: English voices, best male narrators first. Remembered per browser.
+function renderVoiceList(list = voice.voices) {
+  const sel = $('#voice-select');
+  const opt = (v) => `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name.replace(/^Microsoft /, '').replace(/ - English.*$/, ''))}</option>`;
+  const male = list.filter(isMaleVoice); const other = list.filter((v) => !isMaleVoice(v));
+  sel.innerHTML = '<option value="">Best available male voice</option>'
+    + (male.length ? `<optgroup label="Male narrators">${male.map(opt).join('')}</optgroup>` : '')
+    + (other.length ? `<optgroup label="Other voices">${other.map(opt).join('')}</optgroup>` : '');
+  sel.value = list.some((v) => v.name === audioPref.voice) ? audioPref.voice : '';
+}
+voice.onVoices = (list) => renderVoiceList(list);
+renderVoiceList();
+$('#voice-select').addEventListener('change', (e) => {
+  audioPref.voice = e.target.value;
+  store.set('mgs.voice', audioPref.voice);
+  voice.setPreferred(audioPref.voice);
+  renderAudioUi();
+  if (!voice.on) { voice.unlock(); voice.set(true); }
+  voice.say('This is your Q N X Microgrid Shield narrator.', { interrupt: true });
+});
 let blockedToastShown = false;
 voice.onBlocked = () => {
   renderAudioUi();
