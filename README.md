@@ -13,7 +13,7 @@ When the utility grid collapses, a hospital microgrid has milliseconds to discon
 > **QNX Global Hackathon 2026.** Primary category: **Robotics & Medical** (timing- and safety-critical real-time systems). Bonus tracks: **Best Use of QNX-Specific Technologies** and **Best Codelab / Tutorial** ([`CODELAB.md`](CODELAB.md)).
 
 ![3D digital twin during a utility blackout](docs/digital-twin.png)
-*Utility blackout, 2.5 s after the trip. The relay opened the PCC breaker within microseconds of the fault sample and shed the EV bay. PV + BESS now hold the 400 V hospital bus at 230 V / 50 Hz (solid cyan traces) while the utility side stays faulted at 182 V / 48.4 Hz (dashed crimson). The synchroscope tracks the slip between the two sides.*
+*Gridsentinel 3D WebGL digital twin on QNX OS 8.0: healthy 50.00 Hz / 230 V grid operation with the protection relay armed (99.9% response ≤ 12 µs, 0 samples over the 20 µs budget).*
 
 ---
 
