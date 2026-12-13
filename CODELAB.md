@@ -14,7 +14,7 @@
 
 ### What you'll build
 
-You'll build the protection brain of a hospital microgrid. A real-time relay watches the utility grid 1,000 times per second. When the grid fails, it does three things in microseconds: it opens the utility breaker (islanding), sheds the EV chargers, and keeps the hospital's critical bus powered. You'll then prove that the relay stays fast while the CPU is fully saturated, and watch everything on a live SCADA dashboard on Windows.
+You'll build the protection brain of a hospital microgrid. A real-time relay watches the utility grid 1,000 times per second. When the grid fails, it does three things in under a millisecond (median, measured in QEMU): it opens the utility breaker (islanding), sheds the EV chargers, and keeps the hospital's critical bus powered. You'll then measure how the relay's response time holds up while the CPU is saturated, and watch everything on a live SCADA dashboard on Windows.
 
 ```
 fault_sim ──MsgSend 1 kHz──► protection_relay ──write()──► /dev/microgrid ◄── cat / dashboard

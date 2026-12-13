@@ -4,7 +4,7 @@
 [![QNX OS 8.0](https://img.shields.io/badge/QNX%20OS-8.0%20x86__64-2b6cb0)](https://www.qnx.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**A QNX OS 8.0 protection relay for microgrid islanding and load shedding, built around a bounded worst-case trip decision latency, with a 3D WebGL digital twin and a real-time SCADA-style control center.**
+**A QNX OS 8.0 protection relay for microgrid islanding and load shedding, built around a sub-millisecond median trip decision time (measured in QEMU), with a 3D WebGL digital twin and a real-time SCADA-style control center.**
 
 **[▶ Live digital twin](https://qnx-microgrid-shield.vercel.app)** · **[Watch the 3-Minute Demo Video](https://youtu.be/YOUR_VIDEO_ID)** · **[Codelab: build it step by step](CODELAB.md)**
 
