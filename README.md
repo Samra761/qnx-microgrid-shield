@@ -299,6 +299,20 @@ Measured on the QNX OS 8.0 x86_64 QEMU target with `ClockCycles()`. The figures 
 
 <!-- bench:meta -->_Captured 2026-12-13 14:32 Pakistan Standard Time with `scripts/run_benchmarks.py` · one blackout trip per run · per-frame figures from 680, 1420, 3340 samples · target: `QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`_
 
+### Scheduling comparison under CPU contention (QEMU TCG, 20 interleaved runs each)
+
+| Relay scheduling | Trip, median (µs) | Trip, worst of 20 (µs) | Decision path, median (µs) | Largest frame latency per run, median / worst (µs) | Frames per run |
+|---|---:|---:|---:|---:|---:|
+| SCHED_FIFO 30 | 703.67 | 1252.64 | 550.72 | 3633 / 29920 | about 2280 |
+| SCHED_OTHER 10 | 835.24 | 77427.40 | 610.34 | 118910 / 139278 | about 215 |
+
+- Four SCHED_OTHER busy-loop hogs at priority 10 and the injector (SCHED_FIFO 20) share CPU 0 with the relay (`-c 0`, `--cpu 0`, `--hog-prio 10`, `--sim-prio 20`). The two relay configurations alternate run by run, so host drift affects both equally.
+- Each run is one blackout trip. Trip and decision are medians over 20 runs. "Worst of 20" is the maximum and not a p99.
+- "Largest frame latency" is the largest sample-to-reply latency the relay recorded in that run. Under SCHED_OTHER every run put its p99.9 above the 10 ms histogram bucket, so only the maximum is quoted. SCHED_FIFO also reached 29.9 ms in its worst run. The cause is not yet determined.
+- The injector is synchronous, so the achieved frame rate depends on how fast the relay replies. It was about 450 frames per second with SCHED_FIFO and about 40 with SCHED_OTHER in this batch, not the nominal 1000.
+- The typical trip is only slightly faster under SCHED_FIFO. The difference is in the worst case.
+- The rows in the first table were captured earlier without recording the accelerator. Absolute values vary between sessions, so compare rows only within one table.
+
 **Method.**
 * **Trip latency:** `fault_sim` stamps every frame with `ClockCycles()` just before `MsgSend()`, and the relay stamps again right after it commands the breakers. Trip latency is the difference between the two stamps, converted with `cycles_per_sec`.
 * **Decision path:** the time from `MsgReceive()` returning to the breaker command. If the two stamps come from vCPUs whose TSCs disagree, the relay reports the decision path instead of the trip latency.
