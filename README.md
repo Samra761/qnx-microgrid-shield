@@ -320,6 +320,19 @@ Measured on the QNX OS 8.0 x86_64 QEMU target with `ClockCycles()`. The figures 
 * **Decision path:** the time from `MsgReceive()` returning to the breaker command. If the two stamps come from vCPUs whose TSCs disagree, the relay reports the decision path instead of the trip latency.
 * **Per-frame figures:** the sample → reply latency of every 1 kHz frame goes into a log-spaced histogram (bucket edges in `microgrid.h`). The p99.9 and max columns are read from that histogram.
 
+## Limitations
+
+These are the limits of what the numbers in this repository show.
+
+- **Emulated timing.** All measured results come from QNX OS 8.0 running in QEMU with TCG (software emulation) on a Windows 11 host. WHPX acceleration did not start on the test machine. The first results table was captured earlier and its accelerator was not recorded. Absolute latencies vary between sessions on the same machine, so rows are only comparable inside one table. Real hardware numbers would differ.
+- **What the latency covers.** The relay receives frequency, voltage and RoCoF already computed, so "trip latency" is the time from a telemetry frame arriving to the breaker decision. It excludes measurement time (no PLL, no zero-crossing detector, no filtering window) and breaker mechanical time.
+- **Sampling rate.** The injector is nominally 1 kHz and sends synchronously. In the contention benchmark it delivered roughly 450 frames per second with the relay at SCHED_FIFO and roughly 40 per second at SCHED_OTHER. There is no ADC or real measurement front end.
+- **Sample sizes.** Each run produces one trip. The trip columns are a median and a worst case over 20 runs, not percentiles. The latency histogram has coarse buckets, and under SCHED_OTHER it overflows its top bucket (10 ms), so only maxima are quoted there.
+- **SCHED_FIFO is bounded, not perfect.** In the benchmark the largest single frame latency under SCHED_FIFO was 29.9 ms in the worst run. The cause has not been identified. One suspect is the host pausing the emulated machine, but that has not been tested.
+- **One contention scenario.** The comparison uses four busy-loop threads at priority 10 pinned to the relay's core. Other loads, other core counts and other priorities were not measured.
+- **Modelled values.** In browser-simulator mode every latency and electrical value is produced by a model in JavaScript and labelled as modelled. The guided demo is a fixed script and not an AI.
+- **Not a certified relay.** The protection elements follow the structure of IEEE 1547-2018 with shortened clearing times and 50 Hz / 230 V settings. This is not an IEEE 1547 implementation and has not been tested against its requirements. It must not be used to protect real equipment.
+
 ## Build notes
 
 * The `Makefile` forces `cmd.exe` on Windows, so the same file works from `cmd.exe`, PowerShell and a Linux host.
