@@ -1,0 +1,59 @@
+{
+ "captured_at": "2026-12-13T14:32:17+05:00",
+ "uname": "QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64",
+ "cpu": "CPU:X86_64 Release:8.0.0  FreeMem:855MB/1023MB BootTime:Dec 13 09:20:55 UTC 2026\nProcesses: 28, Threads: 123\nProcessor1: 686 AMD 686 F6M6S3 2604MHz FPU \nProcessor2: 686 AMD 686 F6M6S3 2604MHz FPU",
+ "pidin": "pid tid name                         prio STATE          Blocked                     \n 1224726   1 ./protection_relay            30f RECEIVE        1                           \n 1224726   2 ./protection_relay            10o NANOSLEEP",
+ "runs": [
+  {
+   "key": "idle",
+   "label": "Idle, floating CPUs",
+   "relay_cmd": "./protection_relay -q",
+   "injector_cmd": "./fault_sim --remote --rate 1000",
+   "trip_us": 539.11,
+   "decision_us": 427.2,
+   "p999_us": "≤ 5000",
+   "max_us": 4332.52,
+   "samples": 680,
+   "cpu_hogs": 0,
+   "relay_policy": "SCHED_FIFO",
+   "relay_priority": 30,
+   "fixed_priority_channel": true,
+   "scheduling": "SCHED_FIFO priority 30",
+   "relay_log": "relay: instantaneous: f<49.20 Hz | V<205.0 V | |RoCoF|>1.50 Hz/s (confirm 1)\nrelay: definite-time: UF1 f<49.50/2000ms OF1 f>50.50/2000ms OF2 f>51.20/160ms OV1 V>253/2000ms OV2 V>276/160ms\nrelay: sync-check: dtheta<5 deg, df<0.05 Hz, dV<3 V\nrelay: waiting for telemetry...\n[DEV  ] publishing state to /dev/microgrid\n\n[TRIP #1] seq=408 stage=UF_FAST+UV_FAST+ROCOF (clearing 0.0 ms)\n   f=48.400 Hz  V=181.6 V  RoCoF=-2.39 Hz/s  (cpu_hogs=0)\n   PCC breaker  -> OPEN_ISLANDED\n   EV chargers  -> SHED\n   Hospital bus -> ENERGIZED (PV + BESS grid-forming)\n   sample->trip latency: 539.11 us   (decision path 427.20 us)\n\n[WDOG ] no telemetry for 100 ms - COMMS_LOSS flagged (breaker state held)"
+  },
+  {
+   "key": "hogs",
+   "label": "4 CPU hogs, floating CPUs",
+   "relay_cmd": "./protection_relay -q",
+   "injector_cmd": "./fault_sim --remote --rate 1000 --hogs",
+   "trip_us": 761.18,
+   "decision_us": 621.65,
+   "p999_us": "≤ 2000",
+   "max_us": 2573.72,
+   "samples": 1420,
+   "cpu_hogs": 4,
+   "relay_policy": "SCHED_FIFO",
+   "relay_priority": 30,
+   "fixed_priority_channel": true,
+   "scheduling": "SCHED_FIFO priority 30",
+   "relay_log": "relay: instantaneous: f<49.20 Hz | V<205.0 V | |RoCoF|>1.50 Hz/s (confirm 1)\nrelay: definite-time: UF1 f<49.50/2000ms OF1 f>50.50/2000ms OF2 f>51.20/160ms OV1 V>253/2000ms OV2 V>276/160ms\nrelay: sync-check: dtheta<5 deg, df<0.05 Hz, dV<3 V\nrelay: waiting for telemetry...\n[DEV  ] publishing state to /dev/microgrid\n\n[TRIP #1] seq=391 stage=UF_FAST+UV_FAST+ROCOF (clearing 0.0 ms)\n   f=48.391 Hz  V=182.2 V  RoCoF=-2.43 Hz/s  (cpu_hogs=4)\n   PCC breaker  -> OPEN_ISLANDED\n   EV chargers  -> SHED\n   Hospital bus -> ENERGIZED (PV + BESS grid-forming)\n   sample->trip latency: 761.18 us   (decision path 621.65 us)\n\n[WDOG ] no telemetry for 100 ms - COMMS_LOSS flagged (breaker state held)"
+  },
+  {
+   "key": "pinned",
+   "label": "4 CPU hogs, all pinned to CPU 0 (`-c 0`, `--cpu 0`)",
+   "relay_cmd": "./protection_relay -q -c 0",
+   "injector_cmd": "./fault_sim --remote --rate 1000 --hogs --cpu 0",
+   "trip_us": 660.02,
+   "decision_us": 518.4,
+   "p999_us": "≤ 5000",
+   "max_us": 9598.5,
+   "samples": 3340,
+   "cpu_hogs": 4,
+   "relay_policy": "SCHED_FIFO",
+   "relay_priority": 30,
+   "fixed_priority_channel": true,
+   "scheduling": "SCHED_FIFO priority 30",
+   "relay_log": "relay: instantaneous: f<49.20 Hz | V<205.0 V | |RoCoF|>1.50 Hz/s (confirm 1)\nrelay: definite-time: UF1 f<49.50/2000ms OF1 f>50.50/2000ms OF2 f>51.20/160ms OV1 V>253/2000ms OV2 V>276/160ms\nrelay: sync-check: dtheta<5 deg, df<0.05 Hz, dV<3 V\nrelay: waiting for telemetry...\n[DEV  ] publishing state to /dev/microgrid\n\n[TRIP #1] seq=2054 stage=UF_FAST+UV_FAST+ROCOF (clearing 0.0 ms)\n   f=48.381 Hz  V=182.3 V  RoCoF=-2.41 Hz/s  (cpu_hogs=4)\n   PCC breaker  -> OPEN_ISLANDED\n   EV chargers  -> SHED\n   Hospital bus -> ENERGIZED (PV + BESS grid-forming)\n   sample->trip latency: 660.02 us   (decision path 518.40 us)\n\n[WDOG ] no telemetry for 100 ms - COMMS_LOSS flagged (breaker state held)"
+  }
+ ]
+}

@@ -293,9 +293,11 @@ Measured on the QNX OS 8.0 x86_64 QEMU target with `ClockCycles()`. The figures 
 
 | Condition | Trip Latency (µs) | Decision Path (µs) | Per-Frame p99.9 / Max (µs) |
 |---|---:|---:|---:|
-| Idle, floating CPUs | — | — | — / — |
-| 4 CPU hogs, floating CPUs | — | — | — / — |
-| 4 CPU hogs, all pinned to CPU 0 (`-c 0`, `--cpu 0`) | — | — | — / — |
+| Idle, floating CPUs | 539.11 | 427.20 | ≤ 5000 / 4332.52 |
+| 4 CPU hogs, floating CPUs | 761.18 | 621.65 | ≤ 2000 / 2573.72 |
+| 4 CPU hogs, all pinned to CPU 0 (`-c 0`, `--cpu 0`) | 660.02 | 518.40 | ≤ 5000 / 9598.50 |
+
+<!-- bench:meta -->_Captured 2026-12-13 14:32 Pakistan Standard Time with `scripts/run_benchmarks.py` · one blackout trip per run · per-frame figures from 680, 1420, 3340 samples · target: `QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`_
 
 **Method.**
 * **Trip latency:** `fault_sim` stamps every frame with `ClockCycles()` just before `MsgSend()`, and the relay stamps again right after it commands the breakers. Trip latency is the difference between the two stamps, converted with `cycles_per_sec`.
