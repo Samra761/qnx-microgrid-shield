@@ -403,7 +403,9 @@
     </div>
   </div>
 <section class="sec faq" id="limitations" aria-labelledby="limits-title">
-<h2 id="limits-title">Limitations</h2>
+  <div class="sec-inner narrow">
+    <p class="eyebrow">Limitations</p>
+    <h2 id="limits-title">What this does and does not show</h2>
 <ul class="small">
 <li><b>Emulated, not bare metal.</b> Live timings come from QEMU x86_64 virtualization on a Windows host. Median sample-to-trip latency was 539 µs idle, 761 µs with 4 CPU hogs, and 660 µs with the hogs pinned to CPU 0. Single frames can be much slower: several ms in these runs, and up to about 30 ms in the README contention benchmark. Real hardware will differ.</li>
 <li><b>The 20 µs figure is a design target</b> for dedicated real-time hardware. It has not been measured here, so live samples counted as over budget are expected in emulation.</li>
@@ -411,6 +413,7 @@
 <li><b>Modelled vs measured.</b> Simulation mode and the priority comparison chart are modelled. Badges on the page show which figures are simulated and which are measured on the QNX target.</li>
 <li><b>Not a certified relay.</b> The protection logic follows the structure of IEEE 1547 with shortened clearing times. It is a research and education prototype and must not be used on real equipment.</li>
 </ul>
+  </div>
 </section>
 <footer class="foot">
     <span>Gridsentinel · built on QNX OS 8.0</span>
