@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gridsentinel · Hospital microgrid protection, built on QNX OS 8.0</title>
-<meta name="description" content="3D WebGL digital twin and real-time SCADA control center for a QNX OS 8.0 microgrid islanding relay: SCHED_FIFO 30, /dev/microgrid resource manager, ClockCycles() microsecond trip latency.">
+<meta name="description" content="3D WebGL digital twin and real-time SCADA control center for a QNX OS 8.0 microgrid islanding relay: SCHED_FIFO 30, /dev/microgrid resource manager, ClockCycles() trip-latency measurement.">
 <meta name="theme-color" content="#040711">
 <meta property="og:title" content="Gridsentinel: hospital microgrid protection, built on QNX OS 8.0">
-<meta property="og:description" content="Trip a hospital microgrid off the utility in microseconds. Interactive QNX real-time protection digital twin.">
+<meta property="og:description" content="Trip a hospital microgrid off the utility with a bounded worst-case decision time. Interactive QNX real-time protection digital twin.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -73,7 +73,7 @@
   <div class="hero-copy">
     <p class="eyebrow">QNX OS 8.0 · Real-time protection</p>
     <h1 id="hero-title">When the grid fails,<br><span>the hospital can’t.</span></h1>
-    <p class="lead">A protection relay on QNX disconnects the hospital from a failing power grid in microseconds and keeps it running on solar and batteries.</p>
+    <p class="lead">A protection relay on QNX decides to disconnect the hospital from a failing power grid in under a millisecond (median, measured in QEMU emulation) and keeps it running on solar and batteries.</p>
     <div class="hero-cta">
       <button class="btn-primary lg" id="cta-demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5-9-5.5Z" fill="currentColor"/></svg>Play the 30-second demo</button>
       <a class="btn-secondary lg" href="#dashboard">Try it yourself</a>
@@ -110,7 +110,7 @@
   <div class="step" data-step="2">
     <div class="step-card">
       <span class="step-n">03</span>
-      <h3>The relay trips in microseconds</h3>
+      <h3>The relay decides to trip in under a millisecond</h3>
       <p>On QNX the relay runs at the highest priority, so busy cores cannot delay it. It opens the breaker to the grid.</p>
       <div class="step-live" id="hm-2"></div>
     </div>

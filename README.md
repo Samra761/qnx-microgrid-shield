@@ -196,12 +196,12 @@ Deep links: `/#demo` starts the demo, and `/#sandbox` opens free-roam.
   * a metallic vacuum-breaker clack with arc crackle on trip, and a close clunk;
   * a sonar-like alarm ping;
   * an ascending sync-lock chord and a lockout buzz.
-* **AI voiceover (🗣️ Voice, `V`).** Optional narration of the demo through the browser's `speechSynthesis`. It is generated live from telemetry, with no recordings.
+* **Voiceover (🗣️ Voice, `V`).** Optional narration of the demo through the browser's `speechSynthesis`. It is generated live from telemetry, with no recordings.
 * **QNX 8.0 Proof.** A modal with the process architecture and what the running relay reports. In live mode it adds output captured from the target through the bridge's read-only `/api/proof` endpoint: `uname -a`, `pidin` for the relay and the resource manager (the priority column shows `30f` = SCHED_FIFO 30), `ls -l /dev/microgrid /dev/name/local`, `pidin info` and the head of `/dev/microgrid`. In simulator mode it lists the commands instead of inventing output.
 
 **▶ 30s Judge Demo (`G`): the autonomous walkthrough**
 
-One click runs a scripted 30-second sequence against the active data source (browser simulator or live QNX target). A glowing **AI JUDGE** cursor glides to each real control and clicks it. The camera choreographs itself, a timeline banner shows live captions and telemetry chips, the trip plays in 0.3× slow motion for 0.8 s, and the optional voiceover narrates.
+One click runs a scripted 30-second sequence against the active data source (browser simulator or live QNX target). A glowing **guided-demo** cursor glides to each real control and clicks it. The camera choreographs itself, a timeline banner shows live captions and telemetry chips, the trip plays in 0.3× slow motion for 0.8 s, and the optional voiceover narrates.
 
 | Time | Stage | What happens |
 |---|---|---|
