@@ -577,3 +577,5 @@ body.data-stale .dash-view, body.data-stale .p-charts, body.data-stale #dash-syn
 .faq { position: relative; padding-bottom: 70px; }
 .faq .foot { position: absolute; left: 0; right: 0; bottom: 0; background: none; }
 .fit-inner { transform-origin: top center; }
+.kv.rec th, .kv.rec td { font-size: 12.5px; padding: 6px 8px; }
+.kv.rec tr:first-child th, .kv.rec tr:first-child td { color: var(--text-3); font-weight: 500; }

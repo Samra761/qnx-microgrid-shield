@@ -1496,6 +1496,12 @@ function renderProofLive() {
     ${row('Protocol', `v${d.version ?? 2} · grid_state_t 320 B · magic MGS2`)}</table>`;
 }
 
+let recordedProofP = null;
+function recordedProof() {
+  recordedProofP ||= fetch('/proof/qnx_live_proof.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => (j && Array.isArray(j.runs) && j.runs.length ? j : null)).catch(() => null);
+  return recordedProofP;
+}
 async function renderProof() {
   const live = app.source === 'live';
   $$('[data-proof-src]').forEach((b) => b.classList.toggle('on', (b.dataset.proofSrc === 'live') === live));
@@ -1505,6 +1511,19 @@ async function renderProof() {
   setTimeout(fitScreens, 50);
   const out = $('#proof-out');
   if (!live) {
+    // a real run captured with scripts/run_benchmarks.py, if one was committed
+    const rec = await recordedProof();
+    if (rec && app.source !== 'live') {
+      const when = new Date(rec.captured_at);
+      $('#proof-when').textContent = `recorded ${when.toLocaleDateString()}`;
+      const rows = rec.runs.map((r) => `<tr><th>${escapeHtml(r.label.replace(/ \(`.*$/, ''))}</th><td class="mono">${r.trip_us.toFixed(2)} µs</td><td class="mono">${escapeHtml(String(r.p999_us))} / ${r.max_us.toFixed(1)} µs</td></tr>`).join('');
+      out.innerHTML = `<p class="proof-note">A saved run from the QNX OS 8.0 target (not live), captured ${escapeHtml(when.toLocaleString())} with <code>scripts/run_benchmarks.py</code>.</p>
+        <div class="proof-sec"><span class="mono">$ uname -a</span><pre>${escapeHtml(rec.uname)}</pre></div>
+        <table class="kv rec"><tr><th>One blackout trip per run</th><td>Trip latency</td><td>Per-frame p99.9 / max</td></tr>${rows}</table>
+        ${rec.runs[0]?.scheduling ? `<div class="proof-sec"><span class="mono">$ protection_relay</span><pre>relay: scheduling verified: ${escapeHtml(rec.runs[0].scheduling)}</pre></div>` : ''}`;
+      fitScreens();
+      return;
+    }
     $('#proof-when').textContent = '';
     out.innerHTML = `<p class="proof-note">The simulation has no QNX kernel, so there is nothing to capture. Run <code>python dashboard\\server.py</code>, switch to <b>Live QNX target</b>, and this fills with real output from the target:</p>
       <pre>uname -a
