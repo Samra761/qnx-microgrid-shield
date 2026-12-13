@@ -1160,7 +1160,7 @@ $('#cta-demo').addEventListener('click', () => { if (!demo.running) demo.start()
 // ---------------------------------------------------------------------------
 // zone: which section owns the screen. overview/how → scripted camera; explore/dashboard
 // → visitor controls the camera; proof/results/faq → solid sections, rendering paused.
-const SECTIONS = ['overview', 'how', 'explore', 'dashboard', 'dash-data', 'proof', 'results', 'faq'];
+const SECTIONS = ['overview', 'how', 'explore', 'dashboard', 'dash-data', 'proof', 'results', 'faq', 'limitations'];
 const smoother = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 function zoneNow() {
   const mid = window.innerHeight * 0.5;
