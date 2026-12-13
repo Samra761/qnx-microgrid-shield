@@ -178,6 +178,7 @@ typedef enum {
 } scenario_t;
 
 /* grid_state_t.flags */
+#define MG_FLAG_SCHED_OTHER     0x8u     /* relay runs SCHED_OTHER (-o) */
 #define MG_FLAG_COMMS_LOSS      0x1u     /* relay watchdog expired          */
 #define MG_FLAG_SYNC_OK         0x2u     /* utility stable window satisfied */
 #define MG_FLAG_FIXED_PRIO      0x4u     /* relay channel has no inheritance*/

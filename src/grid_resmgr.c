@@ -266,11 +266,12 @@ static size_t build_json(char *out, size_t cap)
     sb_printf(&sb,
         ",\"ipc_lat_last_us\":%.2f,\"ipc_lat_avg_us\":%.2f,"
         "\"ipc_lat_max_us\":%.2f,\"frames_rx\":%" PRIu64 ","
-        "\"cpu_hogs\":%" PRIu32 ",\"relay_priority\":%" PRIu32 ",\"relay_policy\":\"SCHED_FIFO\","
+        "\"cpu_hogs\":%" PRIu32 ",\"relay_priority\":%" PRIu32 ",\"relay_policy\":\"%s\","
         "\"fixed_priority_channel\":%s,\"comms_loss\":%s,\"sync_ok\":%s,\"t_ms\":%.1f,"
         "\"resmgr_writes\":%" PRIu64 ",\"resmgr_rejected\":%" PRIu64 ",",
         s->ipc_lat_last_us, s->ipc_lat_avg_us, s->ipc_lat_max_us,
         s->frames_rx, s->cpu_hogs, s->relay_priority,
+        (s->flags & MG_FLAG_SCHED_OTHER) ? "SCHED_OTHER" : "SCHED_FIFO",
         (s->flags & MG_FLAG_FIXED_PRIO) ? "true" : "false",
         (s->flags & MG_FLAG_COMMS_LOSS) ? "true" : "false",
         (s->flags & MG_FLAG_SYNC_OK) ? "true" : "false",

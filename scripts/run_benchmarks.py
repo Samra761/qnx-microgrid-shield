@@ -40,6 +40,10 @@ RUNS = [
     ("idle",   "Idle, floating CPUs",                                            "",         ""),
     ("hogs",   "4 CPU hogs, floating CPUs",                                      "",         "--hogs"),
     ("pinned", "4 CPU hogs, all pinned to CPU 0 (`-c 0`, `--cpu 0`)",            "-c 0",     "--hogs --cpu 0"),
+    ("fifo10", "4 CPU hogs at prio 10, relay SCHED_FIFO 30, pinned to CPU 0",  "-c 0",          "--hogs --hog-prio 10 --cpu 0"),
+    ("other",  "4 CPU hogs at prio 10, relay SCHED_OTHER 10, pinned to CPU 0", "-o -p 10 -c 0",  "--hogs --hog-prio 10 --cpu 0"),
+    ("fifo_s20",  "Injector 20, hogs 10, relay FIFO 30",  "-c 0",         "--hogs --hog-prio 10 --sim-prio 20 --cpu 0"),
+    ("other_s20", "Injector 20, hogs 10, relay OTHER 10", "-o -p 10 -c 0", "--hogs --hog-prio 10 --sim-prio 20 --cpu 0"),
 ]
 
 # Shell script executed on the QNX target (ksh). Everything runs inside one SSH
@@ -136,8 +140,10 @@ def run_one(a: argparse.Namespace, key: str, label: str, relay_args: str, fs_arg
     say(f"      relay: ./protection_relay -q {relay_args}".rstrip()
         + f"   injector: ./fault_sim --remote {fs_args}".rstrip())
     try:
-        res = subprocess.run(ssh_cmd(a), input=script, capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", timeout=60 + a.settle + a.after)
+        res = subprocess.run(ssh_cmd(a), input=script.encode("utf-8"), capture_output=True,
+                             timeout=60 + a.settle + a.after)
+        res.stdout = res.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+        res.stderr = res.stderr.decode("utf-8", "replace").replace("\r\n", "\n")
     except subprocess.TimeoutExpired:
         raise SystemExit(f"[!] {key}: the target did not finish within the timeout")
     sec = sections(res.stdout)
@@ -207,6 +213,38 @@ def update_readme(results: list[dict], meta: str) -> bool:
     return changed
 
 
+def aggregate(runs, failed=0):
+    import math
+    import statistics
+    from collections import Counter
+
+    def p99(v):
+        v = sorted(v)
+        return v[min(len(v) - 1, max(0, math.ceil(0.99 * len(v)) - 1))]
+
+    r = dict(runs[-1])
+    trips = [x["trip_us"] for x in runs]
+    decs = [x["decision_us"] for x in runs]
+    maxes = [x["max_us"] for x in runs]
+    cnt = Counter(str(x["p999_us"]) for x in runs)
+    r["repeat_stats"] = {
+        "ok": len(runs), "failed": failed,
+        "trip_median": round(statistics.median(trips), 2), "trip_p99": round(p99(trips), 2),
+        "trip_max": round(max(trips), 2),
+        "dec_median": round(statistics.median(decs), 2), "dec_p99": round(p99(decs), 2),
+        "dec_max": round(max(decs), 2),
+        "max_median": round(statistics.median(maxes), 2), "max_worst": round(max(maxes), 2),
+        "p999_counts": dict(cnt),
+    }
+    if len(runs) > 1:
+        r["trip_us"] = r["repeat_stats"]["trip_median"]
+        r["decision_us"] = r["repeat_stats"]["dec_median"]
+        r["max_us"] = r["repeat_stats"]["max_worst"]
+        r["p999_us"] = cnt.most_common(1)[0][0]
+        r["samples"] = sum(x["samples"] for x in runs)
+    return r
+
+
 def main() -> int:
     try:
         sys.stdout.reconfigure(errors="replace")
@@ -214,7 +252,7 @@ def main() -> int:
         pass
     default_key = Path.home() / ".ssh" / "qnx_vm"
     p = argparse.ArgumentParser(description="Capture live QNX OS 8.0 benchmark proof from the QEMU target")
-    p.add_argument("--host", default="localhost")
+    p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=2222)
     p.add_argument("--user", default="root")
     p.add_argument("--key", default=str(default_key) if default_key.exists() else "")
@@ -225,6 +263,8 @@ def main() -> int:
     p.add_argument("--after", type=int, default=2, help="seconds after the blackout before reading /dev/microgrid")
     p.add_argument("--only", choices=[k for k, *_ in RUNS], action="append", help="run only these configurations")
     p.add_argument("--no-write", action="store_true", help="print the results, change no files")
+    p.add_argument("--repeats", type=int, default=1, help="runs per configuration (median, p99 and max across runs)")
+    p.add_argument("--accel", default="unknown", help="QEMU accelerator label for the output and README footnote, e.g. TCG")
     p.add_argument("--ssh-exe", default=shutil.which("ssh") or "ssh")
     a = p.parse_args()
 
@@ -235,7 +275,25 @@ def main() -> int:
 
     say(f"QNX target {a.user}@{a.host}:{a.port}  key={a.key or '(ssh default)'}")
     runs = [r for r in RUNS if not a.only or r[0] in a.only]
-    results = [run_one(a, *r) for r in runs]
+    a.repeats = max(1, a.repeats)
+    got = {r[0]: [] for r in runs}
+    failed = {r[0]: 0 for r in runs}
+    for i in range(a.repeats):
+        for r in runs:
+            if a.repeats > 1:
+                say(f"      -- repeat {i + 1}/{a.repeats} ({r[0]})")
+            try:
+                got[r[0]].append(run_one(a, *r))
+            except SystemExit as e:
+                if a.repeats == 1:
+                    raise
+                failed[r[0]] += 1
+                say(f"      [!] repeat {i + 1} ({r[0]}) failed: {str(e)[:300]}")
+    results = []
+    for r in runs:
+        if not got[r[0]]:
+            raise SystemExit(f"[!] {r[0]}: all {a.repeats} repeats failed")
+        results.append(aggregate(got[r[0]], failed[r[0]]))
 
     now = dt.datetime.now().astimezone()
     uname = results[0]["uname"] if results else ""
@@ -246,6 +304,17 @@ def main() -> int:
         say(f"{r['label'][:52]:<52} {r['trip_us']:>9.2f} {r['decision_us']:>12.2f} {(str(r['p999_us']) + ' / ' + format(r['max_us'], '.2f')):>18}")
     say("=" * 96)
     say(f"target: {uname}")
+    say(f"qemu accelerator: {a.accel}")
+    if a.repeats > 1:
+        say("")
+        say(f"{a.repeats} repeats per configuration. Table above: trip and decision are medians, max is the worst run.")
+        for r in results:
+            s = r["repeat_stats"]
+            say(f"[{r['key']}] ok {s['ok']}/{s['ok'] + s['failed']} runs, {r['samples']} frame samples total")
+            say(f"      trip us:     median {s['trip_median']} | p99 {s['trip_p99']} | max {s['trip_max']}")
+            say(f"      decision us: median {s['dec_median']} | p99 {s['dec_p99']} | max {s['dec_max']}")
+            say(f"      per-run max us: median {s['max_median']} | worst {s['max_worst']}")
+            say(f"      per-run p99.9 buckets: {s['p999_counts']}")
 
     if a.no_write:
         say("\n--no-write: no files changed")
@@ -254,6 +323,7 @@ def main() -> int:
     meta = (f"_Captured {now:%Y-%m-%d %H:%M %Z} with `scripts/run_benchmarks.py` · "
             f"one blackout trip per run · per-frame figures from "
             f"{', '.join(str(r['samples']) for r in results)} samples · target: `{uname}`_")
+    meta = meta.rstrip("_") + f" | {a.repeats} run(s) per configuration, trip and decision are medians | QEMU accelerator: {a.accel}_"
     if update_readme(results, meta):
         say("\n[OK] README.md  Measured results table updated")
 

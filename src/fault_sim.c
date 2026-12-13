@@ -68,12 +68,13 @@ typedef struct {
     unsigned rate_hz;
     int      cpu;               /* -1 = no pinning */
     int      hog_prio;
+    int      sim_prio;          /* SCHED_FIFO priority of the stream thread */
 } sim_cfg_t;
 
 static sim_cfg_t g_cfg = {
     .stream = false, .remote = false, .hogs_at_start = false, .fixed_scenario = 0,
     .cycles = 0, .rate_hz = MG_TELEMETRY_RATE_HZ, .cpu = -1,
-    .hog_prio = MG_HOG_PRIORITY
+    .hog_prio = MG_HOG_PRIORITY, .sim_prio = MG_SIM_PRIORITY
 };
 
 /* ------------------------------------------------------------------ */
@@ -355,7 +356,7 @@ static void *stream_thread(void *arg)
 static int start_stream(void)
 {
     pthread_attr_t attr;
-    struct sched_param sp = { .sched_priority = MG_SIM_PRIORITY };
+    struct sched_param sp = { .sched_priority = g_cfg.sim_prio };
     pthread_attr_init(&attr);
     pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
     pthread_attr_setschedpolicy(&attr, SCHED_FIFO);
@@ -749,6 +750,8 @@ static bool parse_args(int argc, char *argv[])
             g_cfg.cpu = atoi(val); i++;
         } else if (strcmp(a, "--hog-prio") == 0 && val) {
             g_cfg.hog_prio = atoi(val); i++;
+        } else if (strcmp(a, "--sim-prio") == 0 && val) {
+            g_cfg.sim_prio = atoi(val); i++;
         } else {
             return false;
         }
@@ -756,7 +759,8 @@ static bool parse_args(int argc, char *argv[])
     return !(g_cfg.stream && g_cfg.remote) &&
            g_cfg.rate_hz >= 10 && g_cfg.rate_hz <= 5000 &&
            g_cfg.fixed_scenario >= 0 && g_cfg.fixed_scenario <= 5 &&
-           g_cfg.cpu <= 31 && g_cfg.hog_prio >= 1 && g_cfg.hog_prio <= 29;
+           g_cfg.cpu <= 31 && g_cfg.hog_prio >= 1 && g_cfg.hog_prio <= 29 &&
+           g_cfg.sim_prio >= 1 && g_cfg.sim_prio <= 29;
 }
 
 /* ------------------------------------------------------------------ */

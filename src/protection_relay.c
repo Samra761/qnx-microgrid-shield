@@ -834,6 +834,9 @@ int main(int argc, char *argv[])
     g_state.version        = MG_PROTO_VERSION;
     g_state.size           = sizeof(grid_state_t);
     g_state.relay_priority = (uint32_t)prio;
+    if (g_use_other) {
+        g_state.flags |= MG_FLAG_SCHED_OTHER;
+    }
     g_state.island_f_hz    = MG_NOMINAL_HZ;
     g_state.island_v_v     = MG_NOMINAL_V;
     actuate_reclose();
