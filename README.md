@@ -1,5 +1,7 @@
 # Gridsentinel
 
+![Gridsentinel 3D digital twin](docs/img/hero.png)
+
 [![Live demo](https://img.shields.io/badge/live%20demo-vercel-000?logo=vercel)](https://qnx-microgrid-shield.vercel.app)
 [![QNX OS 8.0](https://img.shields.io/badge/QNX%20OS-8.0%20x86__64-2b6cb0)](https://www.qnx.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
