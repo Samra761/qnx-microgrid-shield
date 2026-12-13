@@ -21,6 +21,16 @@ import { Soundscape, Narrator, isMaleVoice } from './assets/js/audio.js';
 import { SynchroHud } from './assets/js/synchrohud.js';
 import { GuidedDemo } from './assets/js/demo.js';
 
+// A full refresh always starts at the opening screen: no restored scroll position and
+// no section anchor left in the address (#demo is kept: it is a deliberate deep link)
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+if (location.hash && location.hash !== '#demo') {
+  history.replaceState(null, '', location.pathname + location.search);
+  window.addEventListener('load', () => window.scrollTo(0, 0), { once: true });   // the browser jumps to the anchor after scripts run
+}
+window.scrollTo(0, 0);
+window.addEventListener('beforeunload', () => window.scrollTo(0, 0));
+
 const ON_VERCEL = /\.vercel\.app$/i.test(location.hostname);
 const SCN_BY_NAME = { NORMAL: 1, SOLAR_SAG: 2, UTILITY_BLACKOUT: 3, OVERFREQ_SURGE: 4, VOLTAGE_SWELL: 5, CUSTOM: 6 };
 const SCN_UI = {
@@ -260,6 +270,17 @@ document.addEventListener('click', (e) => {
   if ($('#nav-links').classList.contains('open') && !e.target.closest('#nav-links')) { $('#nav-links').classList.remove('open'); $('#nav-menu').setAttribute('aria-expanded', 'false'); }
 });
 $$('#nav-links a').forEach((a) => a.addEventListener('click', () => $('#nav-links').classList.remove('open')));
+// In-page links scroll to their section without writing #section into the address,
+// so a later refresh still starts at the opening screen
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey) return;
+  const el = document.getElementById(a.getAttribute('href').slice(1));
+  if (!el) return;
+  e.preventDefault();
+  if (demo.running) demo.stop();
+  window.scrollTo({ top: Math.round(el.getBoundingClientRect().top + window.scrollY), behavior: 'smooth' });
+});
 
 // Digital twin explorer: assets, camera, zoom, touch rotate
 $$('.asset-list [data-asset]').forEach((b) => b.addEventListener('click', () => openInspector(b.dataset.asset)));
@@ -428,6 +449,7 @@ function switchSource(src, why) {
   if (app.source === src) { renderSourceUi(); return; }
   app.source = src;
   app.liveFailures = 0;
+  if (src === 'live') app.liveSince = performance.now();       // frames from before this switch do not count
   app.buffer = []; app.lastT = -Infinity; app.dataKey = null; app.prev = null;
   if (why) toast(why, src === 'live' ? 'good' : 'info');
   if (page.zone === 'proof') renderProof();
@@ -443,12 +465,47 @@ function applyPreference() {
   renderSourceUi();
 }
 
+// What the dashboard is showing right now. Live values only count as live while fresh
+// frames arrive from the QNX target; otherwise the readings are blanked, never frozen.
+const STALE_MS = 1500;
+function dataState() {
+  if (app.source !== 'live') return 'sim';
+  const fresh = app.lastLiveOk && app.lastLiveOk >= (app.liveSince || 0);
+  if (!fresh) return 'waiting';
+  return performance.now() - app.lastLiveOk > STALE_MS ? 'stale' : 'live';
+}
+function updateDataNote(force = false) {
+  const st = dataState();
+  const el = $('#sim-ribbon');
+  const age = app.lastLiveOk ? Math.round((performance.now() - app.lastLiveOk) / 1000) : 0;
+  const text = {
+    sim: 'Simulation · timings modelled in your browser',
+    waiting: `Connecting to the QNX target…${app.liveError ? ` (${app.liveError})` : ''}`,
+    stale: `No data from the QNX target for ${age} s · readings hidden`,
+    live: 'Live QNX target · measured on the target',
+  }[st];
+  if ($('#data-state').textContent !== text) $('#data-state').textContent = text;
+  if (el.dataset.state === st && !force) return;
+  el.dataset.state = st;
+  el.title = st === 'sim' ? 'No QNX hardware involved: the relay runs as a model in this browser.' : st === 'live' ? 'Values come from /dev/microgrid on the QNX target through dashboard/server.py.' : 'Live values are shown only while fresh frames arrive.';
+  const blank = st === 'waiting' || st === 'stale';
+  document.body.classList.toggle('data-stale', blank);
+  $('#hdr-budget').hidden = blank;
+  if (blank) {
+    ['#st-f', '#st-v', '#st-r', '#st-pcc', '#st-hosp', '#hdr-latency'].forEach((id) => { $(id).textContent = '—'; $(id).className = 'mono'; });
+    $('#sched-badge').textContent = 'QNX 8.0 · no data';
+    $('#state-text').textContent = 'NO DATA';
+    $('#state-pill').dataset.kind = 'warning';
+    $('#state-pill').title = 'Live mode is selected but no fresh telemetry is arriving from the QNX target';
+  }
+}
+
 function renderSourceUi() {
   const live = app.source === 'live';
   $('#mode-live').classList.toggle('on', live);
   $('#mode-sim').classList.toggle('on', !live);
   $('#mode-live').classList.toggle('waiting', live && app.liveFailures > 0);
-  $('#sim-ribbon').hidden = live;
+  updateDataNote(true);
   $('#cmd-target').textContent = live ? 'sent to: QNX target' : 'sent to: simulation';
   $('#cmd-target').classList.toggle('live', live);
   $('#whatif-on').disabled = live;
@@ -626,6 +683,7 @@ function reportContext() {
 // HUD rendering (10 Hz)
 // ---------------------------------------------------------------------------
 function render(d, flow) {
+  if (app.source === 'live' && dataState() !== 'live') return;   // never repaint stale / pre-switch data as live
   const s = app.settings;
   const budget = s.latency_budget_us || 20;
 
@@ -897,7 +955,7 @@ function disableAudio() {
 function toggleAudio() {
   const on = !(voice.on || !sound.muted);
   audioPref.on = on; store.set('mgs.audio', on);
-  if (on) { enableAudio(); voice.say(demo.running ? 'Narration on.' : 'Voice on. Press the judge demo for the guided walkthrough.'); }
+  if (on) { enableAudio(); voice.say(demo.running ? 'Narration on.' : 'Voice on. Press Play demo for the guided walkthrough.'); }
   else disableAudio();
 }
 async function toggleSound() {
@@ -910,6 +968,14 @@ voice.onVoice = () => renderAudioUi();
 // Voice picker: English voices, best male narrators first. Remembered per browser.
 function renderVoiceList(list = voice.voices) {
   const sel = $('#voice-select');
+  // browsers without speech synthesis, or whose voice list has not loaded yet
+  if (!voice.supported || !list.length) {
+    sel.innerHTML = `<option value="">${voice.supported ? 'Loading voices…' : 'No speech voices in this browser'}</option>`;
+    sel.disabled = true;
+    $('#opt-voice').disabled = !voice.supported;
+    return;
+  }
+  sel.disabled = false;
   const opt = (v) => `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name.replace(/^Microsoft /, '').replace(/ - English.*$/, ''))}</option>`;
   const male = list.filter(isMaleVoice); const other = list.filter((v) => !isMaleVoice(v));
   sel.innerHTML = '<option value="">Best available male voice</option>'
@@ -919,6 +985,8 @@ function renderVoiceList(list = voice.voices) {
 }
 voice.onVoices = (list) => renderVoiceList(list);
 renderVoiceList();
+// voices that never arrive (or no English ones): say so instead of "Loading" forever
+setTimeout(() => { if (voice.supported && !voice.voices.length) $('#voice-select').innerHTML = '<option value="">No English speech voices found</option>'; }, 4000);
 $('#voice-select').addEventListener('change', (e) => {
   audioPref.voice = e.target.value;
   store.set('mgs.voice', audioPref.voice);
@@ -1070,14 +1138,8 @@ const demo = new GuidedDemo($('#demo-banner'), {
     document.body.classList.remove('demo-on');
     $('#demo-btn').classList.remove('on'); $('#demo-btn span').textContent = 'Play demo';
     page.zone = null;                                   // the page takes the camera back
+    glideToStory();                                     // ...with a glide, not a jump
     setTimeout(updateFocusRect, 400);
-    if (finished) {                                     // the end card closes itself after a while or on scroll
-      const y0 = window.scrollY;
-      const close = () => { window.removeEventListener('scroll', onScroll); if (!demo.running && $('#demo-banner').classList.contains('done')) demo.stop(); };
-      const onScroll = () => { if (Math.abs(window.scrollY - y0) > 80) close(); };
-      window.addEventListener('scroll', onScroll, { passive: true });
-      setTimeout(close, 12000);
-    }
   },
   summary: () => {
     const d = app.d || {};
@@ -1141,6 +1203,12 @@ function howScenario(step) {
   }
 }
 
+// Glide the camera onto the scroll-story rail at the current scroll position
+function glideToStory(dur = 0.8) {
+  if (!twin) return;
+  twin.beginStoryBlend();
+  page.blend = { t0: performance.now(), dur: dur * 1000 };
+}
 const page = { zone: null, cam: 'overview', howScn: -1, howActive: -1, proofAt: 0, resAt: 0, scrollAt: 0, lastFR: 0 };
 function pageTick(dt, now, force = false) {
   if (demo.running) return;
@@ -1161,7 +1229,9 @@ function pageTick(dt, now, force = false) {
       if (!interactive) closeInspector();
       if (interactive && prev !== 'explore' && prev !== 'dashboard') setCamera(page.cam || 'overview');
       if (z === 'overview' || z === 'how') { twin.setFocusLabel(null); page.howActive = -1; }
-      if (z === 'overview' && prev && prev !== 'how') { const pos = twin.storyPos.getPoint(0); const tgt = twin.storyTgt.getPoint(0); twin.flyToPose(pos, tgt, 1.0); page.lockUntil = now + 1100; }
+      // coming back up from the twin/dashboard: the free camera glides onto the story rail
+      // (scrolling down into the twin already glides via setCamera)
+      if ((z === 'how' || z === 'overview') && prev && prev !== 'how' && prev !== 'overview') glideToStory();
     }
     if (z === 'proof') renderProof();
     if (z === 'results') { renderResults(app.d || {}); drawHist(); }
@@ -1174,7 +1244,13 @@ function pageTick(dt, now, force = false) {
   }
   if ((z === 'overview' || z === 'how') && twin) {
     const { u, active, fill } = howProgress();
-    if (now > (page.lockUntil || 0)) twin.setStoryPose(u);
+    let mix = 1;
+    if (page.blend) {
+      const x = Math.min(1, (now - page.blend.t0) / page.blend.dur);
+      mix = 1 - (1 - x) ** 3;                                   // ease-out
+      if (x >= 1) page.blend = null;
+    }
+    twin.setStoryPose(u, mix);
     $('#how-fill').style.transform = `scaleX(${fill.toFixed(4)})`;
     if (z === 'how' && active !== page.howActive) {
       page.howActive = active;
@@ -1437,6 +1513,7 @@ let loopPrev = performance.now();
 function loop(now) {
   const ldt = Math.min(0.1, (now - loopPrev) / 1000); loopPrev = now;
   pageTick(ldt, now);
+  if (now - (app.noteAt || 0) > 250) { app.noteAt = now; updateDataNote(); }
   demo.tick();
   synchro.frame(now);
   if (page.zone === 'dashboard') dashSync.frame(now);

@@ -559,3 +559,15 @@ html:has(body.demo-on) { overflow: hidden; scroll-snap-type: none; }
 
 .hero, .step, .explore, .dash, .proof, .results, .faq { box-sizing: border-box; }
 .faq-col { min-width: 0; }
+
+/* data state note: simulation / connecting / live / no data */
+.status-line .sim-note #hdr-budget:not(:empty)::before { content: "·"; margin: 0 6px; color: var(--text-3); }
+.status-line .sim-note[data-state="live"] { color: #86efac; }
+.status-line .sim-note[data-state="live"] i { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.status-line .sim-note[data-state="waiting"], .status-line .sim-note[data-state="stale"] { color: #fcd34d; }
+.status-line .sim-note[data-state="waiting"] i, .status-line .sim-note[data-state="stale"] i { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; animation: blink .8s infinite alternate; }
+body.data-stale .dash-view, body.data-stale .p-charts, body.data-stale #dash-sync, body.data-stale .p-cpu .cores { opacity: .4; transition: opacity .3s; }
+.prefs-note { margin: -6px 0 0; font-size: 11.5px; color: var(--text-3); }
+.foot-links { display: flex; gap: 18px; }
+.foot-links a { color: var(--text-2); text-decoration: none; }
+.foot-links a:hover { color: var(--text); text-decoration: underline; }

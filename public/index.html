@@ -13,10 +13,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/styles.css?v=8">
-<link rel="stylesheet" href="/site.css?v=8">
+<link rel="stylesheet" href="/site.css?v=9">
 <script type="importmap">{"imports":{"three":"/vendor/three-r170/build/three.module.js","three/addons/":"/vendor/three-r170/examples/jsm/"}}</script>
 <link rel="modulepreload" href="/vendor/three-r170/build/three.module.js">
-<script type="module" src="/app.js?v=16"></script>
+<script type="module" src="/app.js?v=17"></script>
 </head>
 <body>
 <div class="twin" id="twin" aria-label="3D digital twin of the hospital microgrid" role="img"></div>
@@ -52,10 +52,11 @@
           </div>
         </div>
         <label class="switch small"><input type="checkbox" id="labels-all"><span class="track"><span class="thumb"></span></span><span>Show all 3D labels</span></label>
-        <label class="switch small"><input type="checkbox" id="opt-voice"><span class="track"><span class="thumb"></span></span><span>Narration <small class="muted" id="voice-name"></small></span></label>
-        <label class="field voice-pick"><span>Voice</span><select id="voice-select" aria-label="Narrator voice"><option value="">Best available</option></select></label>
+        <label class="switch small"><input type="checkbox" id="opt-voice"><span class="track"><span class="thumb"></span></span><span>Spoken narration <small class="muted" id="voice-name"></small></span></label>
+        <label class="field voice-pick"><span>Narrator voice</span><select id="voice-select" aria-label="Narrator voice (from your browser)"><option value="">Best available</option></select></label>
+        <p class="prefs-note">Narration uses your browser's built-in speech voices.</p>
         <label class="switch small"><input type="checkbox" id="opt-sfx"><span class="track"><span class="thumb"></span></span><span>Grid hum &amp; breaker sounds</span></label>
-        <label class="switch small"><input type="checkbox" id="opt-pad" checked><span class="track"><span class="thumb"></span></span><span>Background music</span></label>
+        <label class="switch small"><input type="checkbox" id="opt-pad" checked><span class="track"><span class="thumb"></span></span><span>Ambient soundtrack (optional)</span></label>
       </div>
     </div>
     <button class="icon-btn nav-voice" id="voice-btn" aria-pressed="false" aria-label="Narration and sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="s-off" d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span id="voice-label" class="sr-only">Sound off</span></button>
@@ -196,7 +197,7 @@
       <div><span>Grid breaker</span><b class="mono" id="st-pcc">—</b></div>
       <div><span>Hospital</span><b class="mono" id="st-hosp">—</b></div>
       <div><span>Last decision</span><b class="mono" id="hdr-latency">—</b></div>
-      <p class="sim-note" id="sim-ribbon" title="The relay runs as a model in your browser. Connect the live QNX target for measured values."><i></i>Simulation · timings modelled · <span id="hdr-budget"></span></p>
+      <p class="sim-note" id="sim-ribbon" data-state="sim" aria-live="polite"><i></i><span id="data-state">Simulation · timings modelled</span><span id="hdr-budget"></span></p>
     </div>
 
     <div class="dash-grid">
@@ -365,7 +366,7 @@
       <div class="panel">
         <div class="panel-head"><h3>Response time per sample</h3><span class="tag mono" id="k-det">—</span></div>
         <canvas class="hist" id="r-hist" aria-label="Latency histogram"></canvas>
-        <p class="small muted">Each bar counts samples by how long the relay took to answer. The red line is the 20 µs budget.</p>
+        <p class="small muted">Each bar counts samples by how long the relay took to answer. The dashed line is the 20 µs design budget: a configured target, not a measurement.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>With and without real-time priority</h3><span class="tag" id="cmp-src">Simulated</span></div>
@@ -385,7 +386,7 @@
         <details><summary>Why QNX instead of Linux?</summary><p>A protection relay must answer every time, even when the computer is busy. QNX runs the relay at a fixed, highest priority and isolates each process, so background work cannot delay a trip.</p></details>
         <details><summary>How is the decision time measured?</summary><p>On the QNX target, each measurement is time-stamped with <code>ClockCycles()</code> when it is sent, and again when the relay commands the breaker. The difference is the decision time. The breaker then opens mechanically in about 50 ms.</p></details>
         <details><summary>How do I connect the live QNX target?</summary><p>Start the QNX OS 8.0 VM in QEMU, run <code>python dashboard/server.py</code> on the host, then choose <b>Live QNX target</b> in the dashboard and enter the bridge URL.</p></details>
-        <details><summary>Is this a certified relay?</summary><p>No. It is a research prototype built for the QNX Global Hackathon 2026.</p></details>
+        <details><summary>Is this a certified relay?</summary><p>No. It is a prototype for demonstration and study, not a certified protection device.</p></details>
       </div>
       <div class="faq-col">
         <details><summary>What is islanding?</summary><p>When the utility grid fails, the site disconnects at the breaker (the point of common coupling) and runs on its own solar and batteries. The hospital keeps power while the grid is down.</p></details>
@@ -400,17 +401,12 @@
       </ul></details>
       </div>
     </div>
-    <div class="faq-links">
-      <a class="btn-secondary" href="https://github.com/Samra761/qnx-microgrid-shield" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Source code</a>
-      <a class="btn-secondary" href="https://github.com/Samra761/qnx-microgrid-shield/blob/main/CODELAB.md" target="_blank" rel="noopener">Codelab</a>
-      <a class="btn-secondary" href="/classic">2D console</a>
-    </div>
   </div>
 </section>
 
 <footer class="foot">
   <span>Gridsentinel · built on QNX OS 8.0</span>
-  <span>QNX Global Hackathon 2026 · Robotics &amp; Medical · MIT licence · Research prototype</span>
+  <nav class="foot-links" aria-label="Project resources"><a href="https://github.com/Samra761/qnx-microgrid-shield" target="_blank" rel="noopener">Source code</a><a href="/classic">Classic 2D console</a></nav>
 </footer>
 </main>
 

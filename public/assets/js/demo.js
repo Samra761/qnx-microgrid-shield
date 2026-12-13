@@ -59,6 +59,7 @@ export class GuidedDemo {
     this.vt = 0; this.hold = 0; this.holding = false;
     this.last = performance.now();
     this.root.hidden = false;
+    this.hideToken = (this.hideToken || 0) + 1;
     this.root.classList.remove('done', 'holding');
     this.$('#dm-next').textContent = 'Next step';
     this.$('#dm-exit').textContent = 'Stop';
@@ -69,7 +70,7 @@ export class GuidedDemo {
   }
 
   stop(finished = false) {
-    if (!this.running && !finished) {               // "✕" on the completion card
+    if (!this.running) {                            // already stopped: just make sure the panel is gone
       this.root.classList.remove('on');
       setTimeout(() => { if (!this.running) this.root.hidden = true; }, 350);
       return;
@@ -77,19 +78,11 @@ export class GuidedDemo {
     this.running = false;
     this.root.classList.remove('holding');
     this.o.onStop?.(finished);
-    if (finished) {
-      this.root.classList.add('done');
-      this.root.dataset.tone = 'sync';
-      this.$('#dm-text').innerHTML = this.o.summary?.() || '';
-      this.$('#dm-chips').innerHTML = this.o.summaryChips?.() || '';
-      this.$('#dm-clock').textContent = '';
-      this.$('#dm-next').textContent = 'Replay';
-      this.$('#dm-exit').textContent = 'Close';
-      this.root.querySelectorAll('.dm-step').forEach((b) => { b.classList.add('past'); b.classList.remove('cur'); });
-      return;
-    }
-    this.root.classList.remove('on');
-    setTimeout(() => { if (!this.running) this.root.hidden = true; }, 350);
+    // finished or stopped: the panel fades away by itself and does not come back
+    // until the next start() (the run token guards against a restart mid-fade)
+    this.root.classList.remove('on', 'done');
+    const token = ++this.hideToken;
+    setTimeout(() => { if (!this.running && token === this.hideToken) this.root.hidden = true; }, 350);
   }
 
   // Jump to the start of stage i (fires that stage's cues from the top).

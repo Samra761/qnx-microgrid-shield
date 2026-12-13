@@ -469,16 +469,25 @@ export class Twin {
 
   // ---- scroll story / sandbox API ------------------------------------------
   // u in [0, 1] along the chapter rail (keyframe i sits at u = i / 4)
-  setStoryPose(u) {
+  // mix < 1 blends from the pose captured by beginStoryBlend() onto the rail, so the
+  // camera can join the scroll story from anywhere without a jump
+  setStoryPose(u, mix = 1) {
     this.tween = null;
     this.controls.autoRotate = false;
     const k = Math.max(0, Math.min(1, u));
     const drift = this.reduceMotion ? 0 : 0.6;
-    this.camera.position.copy(this.storyPos.getPoint(k));
-    this.camera.position.x += Math.sin(this.t * 0.21) * drift;
-    this.camera.position.y += Math.sin(this.t * 0.17) * drift * 0.5;
-    this.controls.target.copy(this.storyTgt.getPoint(k));
+    const pos = this.storyPos.getPoint(k);
+    pos.x += Math.sin(this.t * 0.21) * drift;
+    pos.y += Math.sin(this.t * 0.17) * drift * 0.5;
+    const tgt = this.storyTgt.getPoint(k);
+    if (mix < 1 && this.blendFrom) {
+      pos.lerpVectors(this.blendFrom.pos, pos, mix);
+      tgt.lerpVectors(this.blendFrom.target, tgt, mix);
+    }
+    this.camera.position.copy(pos);
+    this.controls.target.copy(tgt);
   }
+  beginStoryBlend() { this.blendFrom = { pos: this.camera.position.clone(), target: this.controls.target.clone() }; }
 
   setControlsEnabled(on) { this.controls.enabled = on; }
   // On a scrolling page the mouse wheel must scroll the page, so zoom is off by default
