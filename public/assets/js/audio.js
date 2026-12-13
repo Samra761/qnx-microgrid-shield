@@ -272,18 +272,30 @@ export class Soundscape {
 // Deep, warm, natural male narrators first (names differ per OS / browser, so
 // match loosely). Edge ships the Microsoft "Online (Natural)" neural voices,
 // Chrome ships Google UK English Male, macOS / iOS ship Daniel, Alex, Aaron.
+// Ordered by how warm and natural they sound as a narrator.
 const VOICE_PREFS = [
+  /Microsoft Andrew Multilingual.*Online/i,                   // Edge: deep, warm, very natural
+  /Microsoft Brian Multilingual.*Online/i,
   /Microsoft Andrew.*Online/i,
   /Microsoft Brian.*Online/i,
-  /Microsoft Guy.*Online/i,
-  /Microsoft Christopher.*Online/i,
-  /Microsoft (Davis|Eric|Roger|Steffan|Tony|Jason).*Online/i,
-  /Microsoft (Ryan|Thomas|Oliver|Elliot).*Online/i,          // en-GB neural
-  /^Google UK English Male$/i,
-  /^(Daniel|Arthur|Oliver)( \((Premium|Enhanced)\))?$/i,     // Apple en-GB
-  /^(Alex|Aaron|Evan|Nathan|Tom|Fred)( \((Premium|Enhanced)\))?$/i,
-  /Microsoft (Mark|David|George|James|Richard)\b/i,          // Windows desktop (SAPI) male
+  /Microsoft (Davis|Guy|Christopher).*Online/i,
+  /Microsoft (Ryan|Thomas).*Online/i,                         // en-GB neural
+  /Microsoft (Eric|Roger|Steffan|Tony|Jason|William|Connor|Liam).*Online/i,
+  /^(Evan|Nathan|Aaron|Tom)( \((Premium|Enhanced)\))$/i,      // Apple downloadable neural
+  /^(Daniel|Arthur|Oliver|Lee)( \((Premium|Enhanced)\))$/i,
+  /^Google UK English Male$/i,                                // Chrome
+  /^(Daniel|Arthur|Oliver|Alex|Aaron|Evan|Nathan|Tom|Fred)$/i, // Apple standard
+  /Microsoft (Mark|David|George|James|Richard|Ravi)\b/i,      // Windows desktop (SAPI)
 ];
+// Neural / cloud voices already sound natural: changing their pitch makes them sound
+// processed, so only the older built-in voices get a slightly deeper, slower read.
+const isNatural = (v) => !!v && /natural|neural|online|premium|enhanced|^google /i.test(v.name);
+function tuningFor(v) {
+  if (!v) return { rate: 0.96, pitch: 0.9 };
+  if (/^Google UK English Male$/i.test(v.name)) return { rate: 0.95, pitch: 0.94 };
+  if (isNatural(v)) return { rate: 0.97, pitch: 1.0 };
+  return { rate: 0.94, pitch: 0.84 };
+}
 const MALE = /\b(male|man|andrew|brian|guy|christopher|davis|eric|roger|steffan|tony|jason|ryan|thomas|oliver|elliot|daniel|arthur|alex|aaron|evan|nathan|tom|fred|mark|david|george|james|richard|liam|william|connor|mitchell|prabhat|ravi)\b/i;
 const FEMALE = /\b(female|woman|aria|jenny|sonia|libby|emma|ava|samantha|susan|serena|allison|zira|hazel|karen|moira|tessa|victoria|fiona|kate|michelle|natasha|clara|heera|neerja)\b/i;
 export const isMaleVoice = (v) => !!v && MALE.test(v.name) && !FEMALE.test(v.name);
@@ -395,8 +407,9 @@ export class Narrator {
     if (!text) { this.current = null; this.busyUntil = 0; this.onSpeaking(false); return; }
     const u = new SpeechSynthesisUtterance(text);
     if (this.voice) { u.voice = this.voice; u.lang = this.voice.lang; } else u.lang = 'en-US';
-    u.rate = this.rate;
-    u.pitch = this.pitch;
+    const tune = tuningFor(this.voice);
+    u.rate = tune.rate;
+    u.pitch = tune.pitch;
     u.volume = 1;
     const words = text.split(/\s+/).length;
     const estimate = (words / (2.55 * this.rate)) * 1000 + 1200;         // ~150 wpm + slack

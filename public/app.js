@@ -62,7 +62,7 @@ const voice = new Narrator();
 let twin = null;
 // Audio preference: narration + soundscape switch on automatically with the judge demo
 // unless the visitor muted them (remembered across visits).
-const audioPref = { on: store.get('mgs.audio', true), pad: store.get('mgs.pad', true), voice: store.get('mgs.voice', '') };
+const audioPref = { on: store.get('mgs.audio', true), pad: store.get('mgs.pad', true), voice: store.get('mgs.voice2', '') };
 voice.setPreferred(audioPref.voice);
 const exposurePref = store.get('mgs.exposure', 1.25);
 
@@ -989,7 +989,7 @@ renderVoiceList();
 setTimeout(() => { if (voice.supported && !voice.voices.length) $('#voice-select').innerHTML = '<option value="">No English speech voices found</option>'; }, 4000);
 $('#voice-select').addEventListener('change', (e) => {
   audioPref.voice = e.target.value;
-  store.set('mgs.voice', audioPref.voice);
+  store.set('mgs.voice2', audioPref.voice);
   voice.setPreferred(audioPref.voice);
   renderAudioUi();
   if (!voice.on) { voice.unlock(); voice.set(true); }
