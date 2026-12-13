@@ -2,6 +2,8 @@
 
 ![Gridsentinel 3D digital twin](docs/img/hero.png)
 
+*Gridsentinel 3D digital twin in browser-simulator mode. Latency figures in this screenshot are modelled, not measured. Measured QNX results are in the Measured results table below.*
+
 [![Live demo](https://img.shields.io/badge/live%20demo-vercel-000?logo=vercel)](https://qnx-microgrid-shield.vercel.app)
 [![QNX OS 8.0](https://img.shields.io/badge/QNX%20OS-8.0%20x86__64-2b6cb0)](https://www.qnx.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -15,9 +17,6 @@ When the utility grid collapses, a hospital microgrid has to disconnect from it 
 **What the latency number covers.** The relay receives frequency, voltage and RoCoF already computed and compares them with thresholds, so the figure is the trip decision latency: from a telemetry sample arriving to the breaker command. It does not include the time a real relay needs to measure frequency and RoCoF (filtering, zero-crossing or PLL windows) and it does not include breaker mechanical time. In the measured QEMU/TCG runs the median trip took under 1 ms and `SCHED_FIFO` bounded the worst case. See the measured results section for the numbers and their limits. This is a hackathon prototype and not an IEEE 1547 implementation.
 
 > **QNX Global Hackathon 2026.** Primary category: **Robotics & Medical** (timing- and safety-critical real-time systems). Bonus tracks: **Best Use of QNX-Specific Technologies** and **Best Codelab / Tutorial** ([`CODELAB.md`](CODELAB.md)).
-
-![3D digital twin during a utility blackout](docs/digital-twin.png)
-*Gridsentinel 3D WebGL digital twin on QNX OS 8.0 in browser-simulator mode: healthy 50.00 Hz / 230 V grid with the protection relay armed. Latency figures in this screenshot are modelled, not measured. Measured QNX results are in the Measured results table below.*
 
 ---
 
