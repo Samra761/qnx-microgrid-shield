@@ -1050,9 +1050,9 @@ const DEMO_STAGES = [
       { at: 1.0, run: say((c) => `The grid starts to fail, and every C P U core is busy. The relay raises an alarm at ${fmt(c.d.frequency_hz, 1)} hertz.`) }] },
   { t0: 11, t1: 19, label: 'Relay trips', tone: 'critical',
     text: (c) => (c.d.trip_count
-      ? `The relay opens the grid breaker in <b>${fmtUs(c.d.last_trip_us)}</b> (${c.sim ? 'simulated' : 'measured'}), inside the ${c.budget} µs budget. Real-time priority keeps it ahead of the busy cores.`
+      ? `The relay opens the grid breaker in <b>${fmtUs(c.d.last_trip_us)}</b> (${c.sim ? 'simulated' : 'measured'}), ${c.d.last_trip_us < c.budget ? 'inside' : 'over'} the ${c.budget} µs hardware target${c.sim ? '' : ' (QEMU emulation runs slower than that target; see Limitations)'}. Real-time priority keeps it ahead of the busy cores.`
       : 'Blackout. The relay decides…'),
-    chips: (c) => [chipTrip(c), ['Response 99.9 %', fmtP(c.p999), c.p999 !== null && c.p999 <= c.budget ? 'ok' : 'bad'], ['Without priority', '≈ 4,000 µs', 'bad'], chipSrc(c)],
+    chips: (c) => [chipTrip(c), ['Response 99.9 %', fmtP(c.p999), c.p999 !== null && c.p999 <= c.budget ? 'ok' : 'bad'], ['Without priority', 'ms-scale spikes', 'bad'], chipSrc(c)],
     cues: [{ at: 0, run: () => { if (twin) twin.flyTo('pcc', 0.9); press('[data-scn="3"]'); } },
       { at: 1.0, run: say((c) => `Blackout. The relay decides to trip after ${c.d.trip_count ? fmt(c.d.last_trip_us, 1) : 'a few'} microseconds with every core busy. Real-time priority bounds the worst case. Without it, the wait can stretch to many milliseconds.`) }] },
   { t0: 19, t1: 24, label: 'Hospital on', tone: 'good',

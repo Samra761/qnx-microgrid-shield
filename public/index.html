@@ -7,7 +7,7 @@
 <meta name="description" content="3D WebGL digital twin and real-time SCADA control center for a QNX OS 8.0 microgrid islanding relay: SCHED_FIFO 30, /dev/microgrid resource manager, ClockCycles() trip-latency measurement.">
 <meta name="theme-color" content="#040711">
 <meta property="og:title" content="Gridsentinel: hospital microgrid protection, built on QNX OS 8.0">
-<meta property="og:description" content="Trip a hospital microgrid off the utility with a bounded worst-case decision time. Interactive QNX real-time protection digital twin.">
+<meta property="og:description" content="Trip a hospital microgrid off the utility with a sub-millisecond median decision time (measured in QEMU). Interactive QNX real-time protection digital twin.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -83,7 +83,7 @@
     <div class="fact"><span class="fact-k">Decision time <i class="src" id="hf-src">Simulated</i></span><b class="mono" id="hf-lat">—</b><small>fault detected → breaker told to open</small></div>
     <div class="fact"><span class="fact-k">Response time, 99.9%</span><b class="mono" id="hf-p999">—</b><small>every 1 ms sample, under load</small></div>
     <div class="fact"><span class="fact-k">Hospital</span><b class="mono ok" id="hf-hosp">POWERED</b><small id="hf-hosp-note">on the utility grid</small></div>
-    <div class="fact"><span class="fact-k">Samples over 20 µs budget</span><b class="mono" id="hf-miss">—</b><small id="hf-frames">of 0 samples</small></div>
+    <div class="fact"><span class="fact-k">Samples over the 20 µs hardware target</span><b class="mono" id="hf-miss">—</b><small id="hf-frames">of 0 samples</small></div>
   </div>
   <a class="scroll-cue" href="#how" aria-label="Scroll to how it works"><span></span></a>
 </section>
@@ -366,7 +366,7 @@
       <div class="panel">
         <div class="panel-head"><h3>Response time per sample</h3><span class="tag mono" id="k-det">—</span></div>
         <canvas class="hist" id="r-hist" aria-label="Latency histogram"></canvas>
-        <p class="small muted">Each bar counts samples by how long the relay took to answer. The dashed line is the 20 µs design budget: a configured target, not a measurement.</p>
+        <p class="small muted">Each bar counts samples by how long the relay took to answer. The dashed line is the 20 µs design budget for dedicated real-time hardware: a configured target, not a measurement. Live runs here are in QEMU emulation, where the median is about 540–760 µs, so most live samples land right of the line (see Limitations).</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>With and without real-time priority</h3><span class="tag" id="cmp-src">Simulated</span></div>
@@ -402,6 +402,16 @@
       </div>
     </div>
   </div>
+<section class="sec faq" id="limitations" aria-labelledby="limits-title">
+<h2 id="limits-title">Limitations</h2>
+<ul class="small">
+<li><b>Emulated, not bare metal.</b> Live timings come from QEMU x86_64 virtualization on a Windows host. Median sample-to-trip latency was 539 µs idle, 761 µs with 4 CPU hogs, and 660 µs with the hogs pinned to CPU 0. Single frames can be much slower: several ms in these runs, and up to about 30 ms in the README contention benchmark. Real hardware will differ.</li>
+<li><b>The 20 µs figure is a design target</b> for dedicated real-time hardware. It has not been measured here, so live samples counted as over budget are expected in emulation.</li>
+<li><b>Telemetry is simulated.</b> Frames are pre-computed and sent at a nominal 1 kHz. There is no ADC or real measurement front end.</li>
+<li><b>Modelled vs measured.</b> Simulation mode and the priority comparison chart are modelled. Badges on the page show which figures are simulated and which are measured on the QNX target.</li>
+<li><b>Not a certified relay.</b> The protection logic follows the structure of IEEE 1547 with shortened clearing times. It is a research and education prototype and must not be used on real equipment.</li>
+</ul>
+</section>
 <footer class="foot">
     <span>Gridsentinel · built on QNX OS 8.0</span>
     <nav class="foot-links" aria-label="Project resources"><a href="https://github.com/Samra761/qnx-microgrid-shield" target="_blank" rel="noopener">Source code</a><a href="/classic">Classic 2D console</a></nav>
