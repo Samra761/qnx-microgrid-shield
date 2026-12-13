@@ -4,11 +4,13 @@
 [![QNX OS 8.0](https://img.shields.io/badge/QNX%20OS-8.0%20x86__64-2b6cb0)](https://www.qnx.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**A deterministic smart-microgrid islanding and load-shedding protection controller on QNX OS 8.0, with a 3D WebGL digital twin and real-time SCADA control center.**
+**A QNX OS 8.0 protection relay for microgrid islanding and load shedding, built around a bounded worst-case trip decision latency, with a 3D WebGL digital twin and a real-time SCADA-style control center.**
 
 **[▶ Live digital twin](https://qnx-microgrid-shield.vercel.app)** · **[Watch the 3-Minute Demo Video](https://youtu.be/YOUR_VIDEO_ID)** · **[Codelab: build it step by step](CODELAB.md)**
 
-When the utility grid collapses, a hospital microgrid has milliseconds to disconnect from it ("island"), drop non-critical load, and keep life-support circuits running on local solar and batteries. Gridsentinel implements that protection relay on QNX SDP 8.0 with QNX-native building blocks: a POSIX resource manager, synchronous message passing, `SCHED_FIFO` scheduling and `ClockCycles()` timing. It reports its own trip latency in microseconds while four CPU-hog threads saturate the machine.
+When the utility grid collapses, a hospital microgrid has to disconnect from it ("island"), drop non-critical load and keep life-support circuits running on local solar and batteries. Gridsentinel implements that protection relay on QNX SDP 8.0 with QNX-native building blocks: a POSIX resource manager, synchronous message passing, `SCHED_FIFO` scheduling and `ClockCycles()` timing. It measures its own sample-to-trip latency in microseconds while four CPU-hog threads saturate the core.
+
+**What the latency number covers.** The relay receives frequency, voltage and RoCoF already computed and compares them with thresholds, so the figure is the trip decision latency: from a telemetry sample arriving to the breaker command. It does not include the time a real relay needs to measure frequency and RoCoF (filtering, zero-crossing or PLL windows) and it does not include breaker mechanical time. In the measured QEMU/TCG runs the median trip took under 1 ms and `SCHED_FIFO` bounded the worst case. See the measured results section for the numbers and their limits. This is a hackathon prototype and not an IEEE 1547 implementation.
 
 > **QNX Global Hackathon 2026.** Primary category: **Robotics & Medical** (timing- and safety-critical real-time systems). Bonus tracks: **Best Use of QNX-Specific Technologies** and **Best Codelab / Tutorial** ([`CODELAB.md`](CODELAB.md)).
 
