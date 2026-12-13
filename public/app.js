@@ -279,7 +279,7 @@ document.addEventListener('click', (e) => {
   if (!el) return;
   e.preventDefault();
   if (demo.running) demo.stop();
-  window.scrollTo({ top: Math.round(el.getBoundingClientRect().top + window.scrollY), behavior: 'smooth' });
+  glideScroll(el.getBoundingClientRect().top + window.scrollY);
 });
 
 // Digital twin explorer: assets, camera, zoom, touch rotate
@@ -1180,7 +1180,7 @@ function howProgress() {
   if (mid <= pts[0]) u = 0;
   else if (mid >= pts[pts.length - 1]) u = 1;
   else for (let i = 0; i < pts.length - 1; i++) {
-    if (mid >= pts[i] && mid < pts[i + 1]) { u = (i + smoother((mid - pts[i]) / (pts[i + 1] - pts[i]))) / (pts.length - 1); break; }
+    if (mid >= pts[i] && mid < pts[i + 1]) { u = (i + (mid - pts[i]) / (pts[i + 1] - pts[i])) / (pts.length - 1); break; }
   }
   const first = steps[0].getBoundingClientRect().top; const last = steps[steps.length - 1].getBoundingClientRect().bottom;
   const fill = Math.max(0, Math.min(1, (mid - first) / (last - first)));
@@ -1361,6 +1361,27 @@ function drawHist() {
 }
 window.addEventListener('resize', debounce(drawHist, 150));
 
+// Proof / results / FAQ must fit one screen below the top bar. When a screen is too short,
+// scale that section's content down just enough (never below 72 %), instead of letting it
+// spill under the bar or make the screen taller than the viewport.
+function fitScreens() {
+  if (window.innerWidth < 1061) { $$('.fit-inner').forEach((el) => { el.style.zoom = ''; }); return; }
+  for (const id of ['proof', 'results', 'faq']) {
+    const sec = document.getElementById(id); const inner = sec.querySelector('.sec-inner');
+    inner.classList.add('fit-inner');
+    inner.style.zoom = '';
+    const cs = getComputedStyle(sec);
+    const avail = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);   // one screen, not the (possibly grown) section
+    const top = inner.getBoundingClientRect().top;
+    const need = Math.max(...[...inner.children].map((c) => c.getBoundingClientRect().bottom)) - top;   // real content height (flex can report less)
+    if (need > avail) inner.style.zoom = String(Math.max(0.72, avail / need).toFixed(3));
+  }
+}
+window.addEventListener('resize', debounce(fitScreens, 120));
+window.addEventListener('load', fitScreens);
+$$('.faq details').forEach((d) => d.addEventListener('toggle', fitScreens));
+fitScreens();
+
 // Slide-style paging: one wheel flick = one full screen (touch and keys use CSS scroll-snap)
 const SNAP_SEL = '#overview, .step, #explore, #dashboard, #dash-data, #proof, #results, #faq';
 const pager = { lockUntil: 0, acc: 0, accAt: 0 };
@@ -1372,11 +1393,31 @@ function canScrollInside(el, dy) {
   }
   return false;
 }
+// Every slide change is the same eased glide (like a camera move), whichever screen it is.
+// Native scroll-snap is paused while it runs so it cannot cut the glide short.
+const GLIDE_MS = 950;
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+function glideScroll(top) {
+  const root = document.documentElement;
+  const from = window.scrollY; const to = Math.round(top);
+  const id = (pager.glideId || 0) + 1; pager.glideId = id;
+  if (Math.abs(to - from) < 2) return;
+  root.style.scrollSnapType = 'none';
+  const t0 = performance.now();
+  const step = (now) => {
+    if (pager.glideId !== id) return;                       // a newer glide took over
+    const x = Math.min(1, (now - t0) / GLIDE_MS);
+    window.scrollTo({ top: from + (to - from) * easeInOut(x), behavior: 'instant' });
+    if (x < 1) requestAnimationFrame(step);
+    else setTimeout(() => { if (pager.glideId === id) root.style.scrollSnapType = ''; }, 60);
+  };
+  requestAnimationFrame(step);
+}
 function pageTo(dir) {
   // while a slide is still gliding, count from where it is heading
-  const gliding = performance.now() - (pager.lastAt || 0) < 1400 && Math.abs(window.scrollY - pager.lastTarget) > 4;
+  const gliding = performance.now() - (pager.lastAt || 0) < GLIDE_MS + 200 && Math.abs(window.scrollY - pager.lastTarget) > 4;
   const y = gliding ? pager.lastTarget : window.scrollY; const H = window.innerHeight;
-  const go = (top) => { pager.lastTarget = Math.round(top); pager.lastAt = performance.now(); window.scrollTo({ top, behavior: 'smooth' }); };
+  const go = (top) => { pager.lastTarget = Math.round(top); pager.lastAt = performance.now(); glideScroll(top); };
   const tops = $$(SNAP_SEL).map((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
   const maxY = document.documentElement.scrollHeight - H;
   // inside a section taller than the screen: move within it first
@@ -1393,7 +1434,7 @@ function pageTo(dir) {
 function pageStep(dir) {
   const now = performance.now();
   if (now < pager.lockUntil || demo.running) return;
-  pager.lockUntil = now + 800;
+  pager.lockUntil = now + GLIDE_MS - 150;
   pageTo(dir);
 }
 
@@ -1421,7 +1462,7 @@ window.addEventListener('wheel', (e) => {
   pager.acc += dy; pager.accAt = now;
   if (Math.abs(pager.acc) < 25) return;
   pageTo(Math.sign(pager.acc));
-  pager.acc = 0; pager.lockUntil = now + 800;                 // one flick, one slide (ignores trackpad momentum)
+  pager.acc = 0; pager.lockUntil = now + GLIDE_MS - 150;                 // one flick, one slide (ignores trackpad momentum)
 }, { passive: false });
 
 // ---------------------------------------------------------------------------
@@ -1458,6 +1499,7 @@ async function renderProof() {
   renderProofLive();
   if (page.proofCap === app.source && live) return;            // one SSH capture per switch to live
   page.proofCap = app.source;
+  setTimeout(fitScreens, 50);
   const out = $('#proof-out');
   if (!live) {
     $('#proof-when').textContent = '';
@@ -1477,6 +1519,7 @@ head -c 600 /dev/microgrid</pre>`;
     $('#proof-when').textContent = `captured ${new Date(r.captured_at * 1000).toLocaleTimeString()}`;
     out.innerHTML = Object.entries(titles).filter(([k]) => r.sections[k] !== undefined)
       .map(([k, t]) => `<div class="proof-sec"><span class="mono">$ ${escapeHtml(t)}</span><pre>${escapeHtml(r.sections[k].trimEnd() || '(no output)')}</pre></div>`).join('');
+    fitScreens();
   } catch (e) {
     const missing = /404/.test(e.message);
     out.innerHTML = missing
@@ -1534,3 +1577,7 @@ if (bridge.pref !== 'sim') {
   probe(true).then((ok) => { if (!ok && bridge.pref === 'live') { switchSource('live'); } });
 }
 requestAnimationFrame(loop);
+
+// fill the proof panels once so every screen has its final size, then fit them
+renderProof();
+setTimeout(fitScreens, 0);

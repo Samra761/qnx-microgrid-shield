@@ -571,3 +571,9 @@ body.data-stale .dash-view, body.data-stale .p-charts, body.data-stale #dash-syn
 .foot-links { display: flex; gap: 18px; }
 .foot-links a { color: var(--text-2); text-decoration: none; }
 .foot-links a:hover { color: var(--text); text-decoration: underline; }
+
+/* solid screens: never slide under the top bar; footer is the FAQ screen's bottom bar */
+.proof, .results, .faq { justify-content: safe center; overflow: hidden; }
+.faq { position: relative; padding-bottom: 70px; }
+.faq .foot { position: absolute; left: 0; right: 0; bottom: 0; background: none; }
+.fit-inner { transform-origin: top center; }
