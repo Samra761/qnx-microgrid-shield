@@ -1,4 +1,4 @@
-# qnx-microgrid-shield
+# Gridsentinel
 
 [![Live demo](https://img.shields.io/badge/live%20demo-vercel-000?logo=vercel)](https://qnx-microgrid-shield.vercel.app)
 [![QNX OS 8.0](https://img.shields.io/badge/QNX%20OS-8.0%20x86__64-2b6cb0)](https://www.qnx.com/)
@@ -8,7 +8,7 @@
 
 **[▶ Live digital twin](https://qnx-microgrid-shield.vercel.app)** · **[Watch the 3-Minute Demo Video](https://youtu.be/YOUR_VIDEO_ID)** · **[Codelab: build it step by step](CODELAB.md)**
 
-When the utility grid collapses, a hospital microgrid has milliseconds to disconnect from it ("island"), drop non-critical load, and keep life-support circuits running on local solar and batteries. `qnx-microgrid-shield` implements that protection relay on QNX SDP 8.0 with QNX-native building blocks: a POSIX resource manager, synchronous message passing, `SCHED_FIFO` scheduling and `ClockCycles()` timing. It reports its own trip latency in microseconds while four CPU-hog threads saturate the machine.
+When the utility grid collapses, a hospital microgrid has milliseconds to disconnect from it ("island"), drop non-critical load, and keep life-support circuits running on local solar and batteries. Gridsentinel implements that protection relay on QNX SDP 8.0 with QNX-native building blocks: a POSIX resource manager, synchronous message passing, `SCHED_FIFO` scheduling and `ClockCycles()` timing. It reports its own trip latency in microseconds while four CPU-hog threads saturate the machine.
 
 > **QNX Global Hackathon 2026.** Primary category: **Robotics & Medical** (timing- and safety-critical real-time systems). Bonus tracks: **Best Use of QNX-Specific Technologies** and **Best Codelab / Tutorial** ([`CODELAB.md`](CODELAB.md)).
 

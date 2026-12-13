@@ -1,4 +1,4 @@
-# qnx-microgrid-shield - top-level Makefile
+# Gridsentinel - top-level Makefile
 #
 # Windows 11 (cmd.exe):
 #   E:\qnx800\qnxsdp-env.bat

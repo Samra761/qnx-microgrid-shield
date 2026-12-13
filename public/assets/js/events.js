@@ -78,7 +78,7 @@ export class EventLog {
 
   exportReport(context) {
     const report = {
-      generator: 'qnx-microgrid-shield control center',
+      generator: 'Gridsentinel control center',
       generated_at: new Date().toISOString(),
       ...context,
       events: [...this.events].reverse().map((e) => ({

@@ -1,7 +1,7 @@
 /*
  * grid_resmgr.c - POSIX /dev/microgrid resource manager
  *
- * Copyright (c) 2026 qnx-microgrid-shield contributors
+ * Copyright (c) 2026 Gridsentinel contributors
  * SPDX-License-Identifier: MIT
  *
  * Mounts /dev/microgrid in the QNX path space so that any POSIX client can

@@ -549,4 +549,4 @@ You:
 * Publish trips as IEC 61850 GOOSE frames, or over MQTT, from a separate lower-priority process.
 * Add a second relay and a voter for redundancy, using the same `name_open()` / `MsgSend()` pattern.
 
-*qnx-microgrid-shield is an educational prototype. It is not a certified protection device.*
+*Gridsentinel is an educational prototype. It is not a certified protection device.*

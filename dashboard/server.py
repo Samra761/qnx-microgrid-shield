@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-qnx-microgrid-shield :: local live bridge for the SCADA control center
+Gridsentinel :: local live bridge for the SCADA control center
 (zero dependencies, Python 3.9+)
 
 Runs on the Windows 11 host next to the QNX QEMU VM and:
@@ -632,7 +632,7 @@ def is_loopback(addr: str) -> bool:
 
 def main() -> int:
     default_key = Path.home() / ".ssh" / "qnx_vm"
-    p = argparse.ArgumentParser(description="qnx-microgrid-shield live bridge + SCADA control center")
+    p = argparse.ArgumentParser(description="Gridsentinel live bridge + SCADA control center")
     p.add_argument("--host", default="localhost", help="QNX target host (default localhost)")
     p.add_argument("--port", type=int, default=2222, help="SSH port (default 2222, QEMU hostfwd)")
     p.add_argument("--user", default="root")

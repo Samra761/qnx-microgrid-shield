@@ -1,4 +1,4 @@
-// QNX Microgrid Shield · 3D digital twin HUD
+// Gridsentinel · 3D digital twin HUD
 //
 // Data source
 //   LIVE : dashboard/server.py (same origin, a configured URL or a tunnel)
@@ -925,7 +925,7 @@ $('#voice-select').addEventListener('change', (e) => {
   voice.setPreferred(audioPref.voice);
   renderAudioUi();
   if (!voice.on) { voice.unlock(); voice.set(true); }
-  voice.say('This is your Q N X Microgrid Shield narrator.', { interrupt: true });
+  voice.say('This is your Grid sentinel narrator.', { interrupt: true });
 });
 let blockedToastShown = false;
 voice.onBlocked = () => {

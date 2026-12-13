@@ -1,4 +1,4 @@
-// QNX Microgrid Shield: 3D digital twin (Three.js r170).
+// Gridsentinel: 3D digital twin (Three.js r170).
 // Renders the substation, applies the live / simulated relay state and
 // handles picking, camera presets and post-processing.
 

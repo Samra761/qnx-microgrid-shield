@@ -1,4 +1,4 @@
-// qnx-microgrid-shield control center: application wiring.
+// Gridsentinel control center: application wiring.
 //
 // Data source
 //   LIVE : dashboard/server.py bridge (same origin or a configured URL/tunnel)

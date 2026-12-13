@@ -1,7 +1,7 @@
 /*
  * fault_sim.c - Grid fault & CPU-contention injector
  *
- * Copyright (c) 2026 qnx-microgrid-shield contributors
+ * Copyright (c) 2026 Gridsentinel contributors
  * SPDX-License-Identifier: MIT
  *
  * Plays the role of the PCC measurement unit (PMU/IED). A SCHED_FIFO
@@ -533,7 +533,7 @@ static void show_status(void)
 /* ------------------------------------------------------------------ */
 static void print_menu(void)
 {
-    say("\n=== qnx-microgrid-shield :: fault injector (stream %u Hz) ===\n"
+    say("\n=== Gridsentinel :: fault injector (stream %u Hz) ===\n"
         " 1) Normal operation          50.00 Hz / 230.0 V\n"
         " 2) Cloud-cover solar sag     49.55 Hz / 216.0 V        (alarm)\n"
         " 3) Utility grid blackout     48.40 Hz / 182.0 V, -2.40 Hz/s (instant TRIP)\n"

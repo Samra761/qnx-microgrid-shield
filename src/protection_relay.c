@@ -1,7 +1,7 @@
 /*
  * protection_relay.c - Hard real-time microgrid islanding relay
  *
- * Copyright (c) 2026 qnx-microgrid-shield contributors
+ * Copyright (c) 2026 Gridsentinel contributors
  * SPDX-License-Identifier: MIT
  *
  * Emulates the point-of-common-coupling (PCC) protection relay of a hospital

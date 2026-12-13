@@ -229,7 +229,7 @@ export function exportComtrade(cap) {
   const digital = ['TRIP', 'PCC_52A', 'EV_SHED'];
   const triggerDate = cap.created;
   const cfg = [
-    'QNX-MICROGRID-SHIELD,PCC-RELAY,1999',
+    'GRIDSENTINEL,PCC-RELAY,1999',
     `${analog.length + digital.length},${analog.length}A,${digital.length}D`,
     ...analog.map(([name, ph, unit], i) => `${i + 1},${name},${ph},PCC,${unit},${A},0,0,-99999,99999,1,1,P`),
     ...digital.map((name, i) => `${i + 1},${name},,PCC,0`),

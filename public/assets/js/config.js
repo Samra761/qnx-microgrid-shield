@@ -1,4 +1,4 @@
-// Shared constants for the qnx-microgrid-shield control center.
+// Shared constants for the Gridsentinel control center.
 // Values mirror src/microgrid.h (protocol v2). The live target also reports
 // its own settings in every snapshot; those take precedence when connected.
 

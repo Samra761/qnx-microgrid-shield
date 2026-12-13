@@ -1,7 +1,7 @@
 /*
- * microgrid.h - Shared IPC contract for qnx-microgrid-shield (protocol v2)
+ * microgrid.h - Shared IPC contract for Gridsentinel (protocol v2)
  *
- * Copyright (c) 2026 qnx-microgrid-shield contributors
+ * Copyright (c) 2026 Gridsentinel contributors
  * SPDX-License-Identifier: MIT
  *
  * Three processes share this header:
