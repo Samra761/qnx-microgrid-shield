@@ -13,7 +13,7 @@ When the utility grid collapses, a hospital microgrid has milliseconds to discon
 > **QNX Global Hackathon 2026.** Primary category: **Robotics & Medical** (timing- and safety-critical real-time systems). Bonus tracks: **Best Use of QNX-Specific Technologies** and **Best Codelab / Tutorial** ([`CODELAB.md`](CODELAB.md)).
 
 ![3D digital twin during a utility blackout](docs/digital-twin.png)
-*Gridsentinel 3D WebGL digital twin on QNX OS 8.0: healthy 50.00 Hz / 230 V grid operation with the protection relay armed (99.9% response ≤ 12 µs, 0 samples over the 20 µs budget).*
+*Gridsentinel 3D WebGL digital twin on QNX OS 8.0 in browser-simulator mode: healthy 50.00 Hz / 230 V grid with the protection relay armed. Latency figures in this screenshot are modelled, not measured. Measured QNX results are in the Measured results table below.*
 
 ---
 
