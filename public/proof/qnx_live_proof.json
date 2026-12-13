@@ -55,5 +55,7 @@
    "scheduling": "SCHED_FIFO priority 30",
    "relay_log": "relay: instantaneous: f<49.20 Hz | V<205.0 V | |RoCoF|>1.50 Hz/s (confirm 1)\nrelay: definite-time: UF1 f<49.50/2000ms OF1 f>50.50/2000ms OF2 f>51.20/160ms OV1 V>253/2000ms OV2 V>276/160ms\nrelay: sync-check: dtheta<5 deg, df<0.05 Hz, dV<3 V\nrelay: waiting for telemetry...\n[DEV  ] publishing state to /dev/microgrid\n\n[TRIP #1] seq=2054 stage=UF_FAST+UV_FAST+ROCOF (clearing 0.0 ms)\n   f=48.381 Hz  V=182.3 V  RoCoF=-2.41 Hz/s  (cpu_hogs=4)\n   PCC breaker  -> OPEN_ISLANDED\n   EV chargers  -> SHED\n   Hospital bus -> ENERGIZED (PV + BESS grid-forming)\n   sample->trip latency: 660.02 us   (decision path 518.40 us)\n\n[WDOG ] no telemetry for 100 ms - COMMS_LOSS flagged (breaker state held)"
   }
- ]
+ ],
+ "accelerator": "not recorded (scripts/vm_run.bat tries WHPX first and falls back to TCG)",
+ "note": "Captured in QEMU x86_64 emulation on a Windows host, not on bare metal. Medians: 539.11 us idle, 761.18 us with 4 CPU hogs, 660.02 us with 4 hogs pinned to CPU 0. Max single-frame latencies: 4332.52, 2573.72 and 9598.5 us. The 20 us budget is a hardware design target, not measured here."
 }

@@ -2850,3 +2850,6 @@ Processor2: 686 AMD 686 F6M6S3 2604MHz FPU
   ]
  ]
 }
+
+QEMU accelerator: not recorded (scripts/vm_run.bat tries WHPX first and falls back to TCG)
+Note: Captured in QEMU x86_64 emulation on a Windows host, not on bare metal. Medians: 539.11 us idle, 761.18 us with 4 CPU hogs, 660.02 us with 4 hogs pinned to CPU 0. Max single-frame latencies: 4332.52, 2573.72 and 9598.5 us. The 20 us budget is a hardware design target, not measured here.
