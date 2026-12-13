@@ -17,7 +17,7 @@ import { Synchroscope } from './assets/js/sync.js';
 import { EventLog } from './assets/js/events.js';
 import { computeFlow, stepSoc } from './assets/js/powerflow.js';
 import { buildCapture, CaptureModal } from './assets/js/comtrade.js';
-import { Soundscape, Narrator, isMaleVoice } from './assets/js/audio.js';
+import { Soundscape, Narrator, isMaleVoice, describeVoice } from './assets/js/audio.js';
 import { SynchroHud } from './assets/js/synchrohud.js';
 import { GuidedDemo } from './assets/js/demo.js';
 
@@ -925,6 +925,8 @@ function togglePrefs(open = prefsPop.hidden) {
   $('#prefs-btn').setAttribute('aria-expanded', String(open));
 }
 $('#prefs-btn').addEventListener('click', (e) => { e.stopPropagation(); togglePrefs(); });
+// right-click (or long-press) on the sound button opens the voice settings
+$('#voice-btn').addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); togglePrefs(true); });
 document.addEventListener('click', (e) => { if (!prefsPop.hidden && !e.target.closest('.prefs-wrap')) togglePrefs(false); });
 
 // ---- Voice & audio ------------------------------------------------------------
@@ -936,11 +938,11 @@ function renderAudioUi() {
   const b = $('#voice-btn');
   b.setAttribute('aria-pressed', String(any));
   $('#voice-label').textContent = any ? 'Voice On' : 'Voice Off';
-  b.title = any ? `Voice & audio on (${voice.on ? voice.voiceName : 'narration off'}). Click to mute` : 'Voice & audio off. Click for narration, 50 Hz hum and ambient pad';
+  b.title = `Voice: ${voice.supported ? voice.voiceLabel : 'not supported'} · ${any ? 'click to mute' : 'click for narration and sound'} · right-click to change voice`;
   $('#opt-voice').checked = voice.on;
   $('#opt-sfx').checked = !sound.muted;
   $('#opt-pad').checked = sound.ambientOn;
-  $('#voice-name').textContent = voice.supported ? voice.voiceName : 'not supported';
+  $('#voice-name').textContent = voice.supported ? `Voice: ${voice.voiceLabel}` : 'not supported';
 }
 function enableAudio() {
   if (voice.supported) { voice.unlock(); voice.set(true); }
@@ -976,11 +978,11 @@ function renderVoiceList(list = voice.voices) {
     return;
   }
   sel.disabled = false;
-  const opt = (v) => `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name.replace(/^Microsoft /, '').replace(/ - English.*$/, ''))}</option>`;
+  const opt = (v) => `<option value="${escapeHtml(v.name)}">${escapeHtml(describeVoice(v))}</option>`;
   const male = list.filter(isMaleVoice); const other = list.filter((v) => !isMaleVoice(v));
   sel.innerHTML = '<option value="">Best available male voice</option>'
-    + (male.length ? `<optgroup label="Male narrators">${male.map(opt).join('')}</optgroup>` : '')
-    + (other.length ? `<optgroup label="Other voices">${other.map(opt).join('')}</optgroup>` : '');
+    + (male.length ? `<optgroup label="Male voices on this device">${male.map(opt).join('')}</optgroup>`
+      : `<optgroup label="No male voice found: other voices">${other.map(opt).join('')}</optgroup>`);
   sel.value = list.some((v) => v.name === audioPref.voice) ? audioPref.voice : '';
 }
 voice.onVoices = (list) => renderVoiceList(list);
@@ -1108,6 +1110,7 @@ const demo = new GuidedDemo($('#demo-banner'), {
   // runs synchronously inside the click / key press that starts or replays the
   // demo: the one moment the browser lets us start speech + Web Audio
   onBeforeStart: () => {
+    voice.ensureVoices();                         // voice list may still be loading (Chromium / Edge)
     // LIVE selected but the bridge is not delivering fresh frames: commands would go
     // nowhere and nothing would trip, so run this demo on the simulator instead.
     if (app.source === 'live' && (app.liveFailures > 0 || !app.lastLiveOk || performance.now() - app.lastLiveOk > 2500)) {

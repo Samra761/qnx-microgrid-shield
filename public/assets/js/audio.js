@@ -30,6 +30,8 @@ const PAD_CHORDS = [            // warm, open voicings (Hz): Dmaj9 → Bm11 → 
   [55.0, 110.0, 164.81, 246.94, 277.18],
 ];
 
+const DUCK_DOWN = 0.15;   // background hum / pad level while the narrator speaks
+const DUCK_UP = 0.45;     // ...and when the voice finishes
 export class Soundscape {
   constructor() {
     this.ctx = null;
@@ -57,7 +59,7 @@ export class Soundscape {
 
     // background bed (hum + pad) goes through a duck stage
     this.duckGain = ctx.createGain();
-    this.duckGain.gain.value = 1;
+    this.duckGain.gain.value = DUCK_UP;
     this.duckGain.connect(this.master);
 
     // ---- 50 Hz transformer hum -------------------------------------------
@@ -169,7 +171,7 @@ export class Soundscape {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.duckGain.gain.cancelScheduledValues(now);
-    this.duckGain.gain.setTargetAtTime(on ? 0.32 : 1, now, on ? 0.12 : 0.6);
+    this.duckGain.gain.setTargetAtTime(on ? DUCK_DOWN : DUCK_UP, now, on ? 0.12 : 0.6);   // quick dip, slow swell
   }
 
   get live() { return this.ctx && !this.muted; }
@@ -269,36 +271,46 @@ export class Soundscape {
 // ---------------------------------------------------------------------------
 // Narrator
 // ---------------------------------------------------------------------------
-// Deep, warm, natural male narrators first (names differ per OS / browser, so
-// match loosely). Edge ships the Microsoft "Online (Natural)" neural voices,
-// Chrome ships Google UK English Male, macOS / iOS ship Daniel, Alex, Aaron.
-// Ordered by how warm and natural they sound as a narrator.
-const VOICE_PREFS = [
-  /Microsoft Andrew Multilingual.*Online/i,                   // Edge: deep, warm, very natural
-  /Microsoft Brian Multilingual.*Online/i,
-  /Microsoft Andrew.*Online/i,
-  /Microsoft Brian.*Online/i,
-  /Microsoft (Davis|Guy|Christopher).*Online/i,
-  /Microsoft (Ryan|Thomas).*Online/i,                         // en-GB neural
-  /Microsoft (Eric|Roger|Steffan|Tony|Jason|William|Connor|Liam).*Online/i,
-  /^(Evan|Nathan|Aaron|Tom)( \((Premium|Enhanced)\))$/i,      // Apple downloadable neural
-  /^(Daniel|Arthur|Oliver|Lee)( \((Premium|Enhanced)\))$/i,
-  /^Google UK English Male$/i,                                // Chrome
-  /^(Daniel|Arthur|Oliver|Alex|Aaron|Evan|Nathan|Tom|Fred)$/i, // Apple standard
-  /Microsoft (Mark|David|George|James|Richard|Ravi)\b/i,      // Windows desktop (SAPI)
+// Neural male narrator selection. getVoices() fills in asynchronously (Chromium/Edge),
+// so Narrator listens for voiceschanged AND polls; ensureVoices() re-checks on demo start.
+// Priority order (case-insensitive match on voice.name):
+const MALE_VOICE_RANK = [
+  /microsoft andrew.*online.*natural/i,          // 1 deep, warm US male (incl. "Andrew Multilingual")
+  /microsoft brian.*online.*natural/i,           // 2 smooth, authoritative US male
+  /microsoft ryan.*online.*natural/i,            // 3 crisp UK male
+  /microsoft christopher.*online.*natural/i,     // 4
+  /microsoft (steffan|guy).*online.*natural/i,   // 5
+  /google uk english male/i,                     // 6 Chrome
+  /^daniel\b/i,                                  // 7 macOS / iOS (Daniel, then Alex)
+  /^alex\b/i,
 ];
-// Neural / cloud voices already sound natural: changing their pitch makes them sound
-// processed, so only the older built-in voices get a slightly deeper, slower read.
-const isNatural = (v) => !!v && /natural|neural|online|premium|enhanced|^google /i.test(v.name);
-function tuningFor(v) {
-  if (!v) return { rate: 0.96, pitch: 0.9 };
-  if (/^Google UK English Male$/i.test(v.name)) return { rate: 0.95, pitch: 0.94 };
-  if (isNatural(v)) return { rate: 0.97, pitch: 1.0 };
-  return { rate: 0.94, pitch: 0.84 };
+const MALE = /\b(male|andrew|brian|ryan|guy|arthur|george|christopher|steffan|daniel|alex|davis|eric|roger|tony|jason|thomas|oliver|william|connor|liam|evan|nathan|aaron|tom|fred|mark|david|james|richard)\b/i;
+const FEMALE = /\b(female|zira|jenny|aria|emma|sonia|libby|hazel|susan|ava|samantha|serena|allison|karen|moira|tessa|victoria|fiona|kate|michelle|natasha|clara|heera|neerja)\b/i;
+const ENGLISH = /^en([-_](us|gb|au)|$)/i;
+export const isMaleVoice = (v) => !!v && !FEMALE.test(v.name) && (MALE.test(v.name) || MALE_VOICE_RANK.some((re) => re.test(v.name)));
+
+// rank = index in the priority list, then any other English male, 99 = not a male voice
+function maleRank(v) {
+  if (!v || FEMALE.test(v.name)) return 99;
+  const i = MALE_VOICE_RANK.findIndex((re) => re.test(v.name));
+  if (i >= 0) return i;
+  return ENGLISH.test(v.lang) && MALE.test(v.name) ? MALE_VOICE_RANK.length : 99;
 }
-const MALE = /\b(male|man|andrew|brian|guy|christopher|davis|eric|roger|steffan|tony|jason|ryan|thomas|oliver|elliot|daniel|arthur|alex|aaron|evan|nathan|tom|fred|mark|david|george|james|richard|liam|william|connor|mitchell|prabhat|ravi)\b/i;
-const FEMALE = /\b(female|woman|aria|jenny|sonia|libby|emma|ava|samantha|susan|serena|allison|zira|hazel|karen|moira|tessa|victoria|fiona|kate|michelle|natasha|clara|heera|neerja)\b/i;
-export const isMaleVoice = (v) => !!v && MALE.test(v.name) && !FEMALE.test(v.name);
+// Best available English male voice, or null when the browser has none
+export function selectMaleVoice(list = window.speechSynthesis ? window.speechSynthesis.getVoices() : []) {
+  const ranked = list.filter((v) => /^en/i.test(v.lang) && maleRank(v) < 99).sort((a, b) => maleRank(a) - maleRank(b) || a.name.localeCompare(b.name));
+  return ranked[0] || null;
+}
+// "Microsoft Andrew Online (Natural) - English (United States)" → "Andrew (Neural Male)"
+export function describeVoice(v) {
+  if (!v) return 'browser default';
+  if (/google uk english male/i.test(v.name)) return 'Google UK English (Male)';
+  const neural = /natural|neural|online|premium|enhanced/i.test(v.name);
+  const name = v.name.replace(/^(microsoft|google)\s+/i, '').replace(/\s*(multilingual|online|\(natural\)|\(neural\)|\(premium\)|\(enhanced\)).*$/i, '').replace(/\s+-\s+.*$/, '').trim();
+  return `${name} (${neural ? 'Neural ' : ''}${isMaleVoice(v) ? 'Male' : 'voice'})`;
+}
+
+const SENTENCE_GAP_MS = 140;   // micro-pause between sentences: reads like a person, not a text dump
 
 function speakable(text) {
   return String(text)
@@ -324,8 +336,8 @@ export class Narrator {
     this.synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
     this.on = false;
     this.voice = null;
-    this.rate = 0.98;             // unhurried, confident delivery
-    this.pitch = 0.88;            // a touch deeper: warm baritone
+    this.rate = 0.96;             // measured, confident cadence: never rushed
+    this.pitch = 0.92;            // a little chest resonance without sounding artificial
     this.preferred = '';          // voice name picked by the visitor (Controls drawer)
     this.queue = [];
     this.current = null;          // keep a reference: Chrome can GC an utterance and drop onend
@@ -338,6 +350,8 @@ export class Narrator {
     if (this.synth) {
       this.pickVoice();
       this.synth.addEventListener?.('voiceschanged', () => this.pickVoice());
+      if (!('onvoiceschanged' in this.synth) || this.synth.onvoiceschanged === null) this.synth.onvoiceschanged = () => this.pickVoice();
+      this.pollVoices();
     }
   }
 
@@ -346,19 +360,30 @@ export class Narrator {
   // English voices, best male narrators first (for the voice picker).
   get voices() {
     if (!this.synth) return [];
-    const vs = this.synth.getVoices().filter((v) => /^en([-_]|$)/i.test(v.lang));
-    const rank = (v) => {
-      const i = VOICE_PREFS.findIndex((re) => re.test(v.name));
-      if (i >= 0) return i;
-      if (isMaleVoice(v)) return /natural|neural|online|premium|enhanced/i.test(v.name) ? 50 : 60;
-      return /natural|neural|online|premium|enhanced/i.test(v.name) ? 70 : 80;
-    };
-    return vs.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    return this.synth.getVoices().filter((v) => /^en([-_]|$)/i.test(v.lang))
+      .sort((a, b) => maleRank(a) - maleRank(b) || a.name.localeCompare(b.name));
+  }
+  get maleVoices() { return this.voices.filter((v) => maleRank(v) < 99); }
+
+  // Poll as well as listening: some Chromium builds never fire voiceschanged
+  pollVoices(tries = 24) {
+    clearInterval(this.voicePoll);
+    let n = 0;
+    this.voicePoll = setInterval(() => {
+      n += 1;
+      if (this.synth.getVoices().length) { clearInterval(this.voicePoll); this.pickVoice(); }
+      else if (n >= tries) clearInterval(this.voicePoll);
+    }, 250);
+  }
+  // Called on demo start: make sure a voice is chosen before the first line
+  ensureVoices() {
+    if (!this.synth) return;
+    if (!this.voice || !this.synth.getVoices().length) { this.pickVoice(); this.pollVoices(12); }
   }
 
   pickVoice() {
     const vs = this.voices;
-    const pick = (this.preferred && vs.find((v) => v.name === this.preferred)) || vs[0] || null;
+    const pick = (this.preferred && vs.find((v) => v.name === this.preferred)) || selectMaleVoice(vs) || vs[0] || null;
     this.onVoices(vs);
     if (pick !== this.voice) { this.voice = pick; this.onVoice(pick); }
   }
@@ -369,6 +394,7 @@ export class Narrator {
   }
 
   get voiceName() { return this.voice ? this.voice.name : 'default voice'; }
+  get voiceLabel() { return describeVoice(this.voice); }
 
   // Call from a user gesture: some browsers (Safari, Chrome on Android) only
   // allow speech once an utterance has been started inside a gesture handler.
@@ -391,15 +417,18 @@ export class Narrator {
 
   get speaking() {
     if (!this.on) return false;
-    return !!this.current || this.queue.length > 0 || performance.now() < this.busyUntil;
+    return !!this.current || this.inGap || this.queue.length > 0 || performance.now() < this.busyUntil;
   }
 
   // Queue a line. interrupt: drop whatever is playing / queued first.
   say(text, { interrupt = false } = {}) {
     if (!this.on || !text) return;
     if (interrupt) this.stop(false);
-    this.queue.push(speakable(text));
-    if (!this.current) this.next();
+    if (!this.voice) this.pickVoice();                      // voices may have arrived since
+    // one utterance per sentence, with a short breath between them
+    const sentences = speakable(text).split(/(?<=[.!?])\s+/).filter(Boolean);
+    this.queue.push(...sentences);
+    if (!this.current && !this.inGap) this.next();
   }
 
   next() {
@@ -407,9 +436,8 @@ export class Narrator {
     if (!text) { this.current = null; this.busyUntil = 0; this.onSpeaking(false); return; }
     const u = new SpeechSynthesisUtterance(text);
     if (this.voice) { u.voice = this.voice; u.lang = this.voice.lang; } else u.lang = 'en-US';
-    const tune = tuningFor(this.voice);
-    u.rate = tune.rate;
-    u.pitch = tune.pitch;
+    u.rate = this.rate;
+    u.pitch = this.pitch;
     u.volume = 1;
     const words = text.split(/\s+/).length;
     const estimate = (words / (2.55 * this.rate)) * 1000 + 1200;         // ~150 wpm + slack
@@ -421,7 +449,9 @@ export class Narrator {
       if (this.current !== u) return;          // stale: stop() already moved on
       clearTimeout(this.watchdog);
       this.current = null;
-      this.next();
+      if (!this.queue.length) { this.next(); return; }
+      this.inGap = true;                                    // still "speaking" during the pause
+      this.gapTimer = setTimeout(() => { this.inGap = false; this.next(); }, SENTENCE_GAP_MS);
     };
     u.onend = finish;
     u.onerror = (e) => {
@@ -438,6 +468,8 @@ export class Narrator {
     this.queue = [];
     this.current = null;
     this.busyUntil = 0;
+    this.inGap = false;
+    clearTimeout(this.gapTimer);
     clearTimeout(this.watchdog);
     if (this.synth) this.synth.cancel();
     if (notify) this.onSpeaking(false);
