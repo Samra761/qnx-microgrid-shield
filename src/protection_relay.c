@@ -126,6 +126,7 @@ static uint64_t      g_prev_sample_cycles;
 static double        g_island_df;        /* d(island_f)/dt state, Hz/s */
 static double        g_island_dv;        /* d(island_v)/dt state, V/s  */
 static bool          g_quiet;
+static int g_use_other = 0;   /* 1 = baseline: relay runs at SCHED_OTHER */
 static volatile sig_atomic_t g_stop;
 
 /* ------------------------------------------------------------------ */
@@ -746,7 +747,7 @@ static int setup_realtime(int prio, int cpu)
     struct sched_param sp;
     memset(&sp, 0, sizeof(sp));
     sp.sched_priority = prio;
-    int rc = pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
+    int rc = pthread_setschedparam(pthread_self(), g_use_other ? SCHED_OTHER : SCHED_FIFO, &sp);
     if (rc != EOK) {
         fprintf(stderr, "relay: pthread_setschedparam(SCHED_FIFO,%d): %s (run as root)\n",
                 prio, strerror(rc));
@@ -756,7 +757,7 @@ static int setup_realtime(int prio, int cpu)
     int policy;
     if (pthread_getschedparam(pthread_self(), &policy, &sp) == EOK) {
         printf("relay: scheduling verified: %s priority %d\n",
-               policy == SCHED_FIFO ? "SCHED_FIFO" : "OTHER", sp.sched_priority);
+               policy == SCHED_FIFO ? "SCHED_FIFO" : "SCHED_OTHER", sp.sched_priority);
     }
     return 0;
 }
@@ -778,11 +779,12 @@ static int start_log_thread(pthread_t *tid)
 static void usage(const char *prog)
 {
     fprintf(stderr,
-        "usage: %s [-p prio] [-c cpu] [-n confirm] [-q]\n"
+        "usage: %s [-p prio] [-c cpu] [-n confirm] [-q] [-o]\n"
         "  -p prio     SCHED_FIFO priority (default %d)\n"
         "  -c cpu      pin relay thread to this CPU (default: float)\n"
         "  -n confirm  consecutive faulty frames before an instantaneous trip (default 1)\n"
-        "  -q          quiet: suppress warning-band log lines\n",
+        "  -q          quiet: suppress warning-band log lines\n"
+        "  -o          baseline: run the relay at SCHED_OTHER instead of SCHED_FIFO\n",
         prog, MG_RELAY_PRIORITY);
 }
 
@@ -795,12 +797,13 @@ int main(int argc, char *argv[])
     int cpu  = -1;
     int opt;
 
-    while ((opt = getopt(argc, argv, "p:c:n:qh")) != -1) {
+    while ((opt = getopt(argc, argv, "p:c:n:qoh")) != -1) {
         switch (opt) {
         case 'p': prio = atoi(optarg); break;
         case 'c': cpu  = atoi(optarg); break;
         case 'n': g_confirm_frames = (uint32_t)atoi(optarg); break;
         case 'q': g_quiet = true; break;
+        case 'o': g_use_other = 1; break;
         default:
             usage(argv[0]);
             return (opt == 'h') ? EXIT_SUCCESS : EXIT_FAILURE;

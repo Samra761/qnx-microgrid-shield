@@ -21,7 +21,7 @@ if "%QEMU%"=="" (
 )
 if "%QEMU%"=="" if exist "C:\Program Files\qemu\qemu-system-x86_64.exe" set "QEMU=C:\Program Files\qemu\qemu-system-x86_64.exe"
 if "%QEMU%"=="" (
-    echo [!] QEMU not found. Install it from https://qemu.weilnetz.de/w64/ (or run: winget search qemu)
+    echo [!] QEMU not found. Install it from https://qemu.weilnetz.de/w64/ or run: winget search qemu
     exit /b 1
 )
 
