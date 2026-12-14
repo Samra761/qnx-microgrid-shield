@@ -221,6 +221,8 @@ All numbers in the captions (trip latency, Δθ at lockout, bus V/f) come from t
 ## Classic SCADA console
 
 ![Classic 2D SCADA console](docs/control-center.png)
+
+*Browser simulator screenshot. All latency figures shown (including the 5.04 µs and ≤12 µs values) are modelled, not measured on QNX. Measured results are in the results section.*
 *The classic console at `/classic`. It shows an animated single-line diagram with power-flow particles, per-element pickup timers, frequency and voltage trip curves with the live operating point, and a log-scale latency histogram against the 20 µs budget.*
 
 Both pages share the same simulator, bridge, event log and COMTRADE export.
