@@ -496,7 +496,7 @@ C:\> python dashboard\server.py
 [..] LIVE telemetry stream from root@localhost:2222
 ```
 
-The bridge talks to the target over two SSH sessions. Both pin `-o MACs=hmac-sha2-256 -o Ciphers=aes256-ctr`, which avoids MAC negotiation errors between recent Windows OpenSSH clients and the QNX sshd under QEMU TCG:
+The bridge talks to the target over two SSH sessions. Both pin `-o MACs=hmac-sha2-256 -o Ciphers=aes256-ctr`, which avoids MAC negotiation errors between recent Windows OpenSSH clients and the QNX sshd under QEMU:
 
 * `mg/grid_resmgr -w 250` streams one `/dev/microgrid` JSON snapshot every 250 ms (fallback: `cat /dev/microgrid`).
 * `mg/fault_sim --remote` receives the UI controls as one-line commands (`scenario 3`, `custom 50.9 231 0.05`, `pv 40`, `hogs on`, `reclose`, `unsafe`, `open`) and answers each with a JSON line.

@@ -12,9 +12,9 @@
 
 **[▶ Live digital twin](https://qnx-microgrid-shield.vercel.app)** · **[Watch the 3-Minute Demo Video](https://youtu.be/YOUR_VIDEO_ID)** · **[Codelab: build it step by step](CODELAB.md)**
 
-When the utility grid collapses, a hospital microgrid has to disconnect from it ("island"), drop non-critical load and keep life-support circuits running on local solar and batteries. Gridsentinel implements that protection relay on QNX SDP 8.0 with QNX-native building blocks: a POSIX resource manager, synchronous message passing, `SCHED_FIFO` scheduling and `ClockCycles()` timing. It measures its own sample-to-trip latency in microseconds while four CPU-hog threads saturate the core.
+When the utility grid collapses, a hospital microgrid has to disconnect from it ("island"), drop non-critical load and keep life-support circuits running on local solar and batteries. Gridsentinel implements that protection relay on QNX SDP 8.0 with QNX-native building blocks: a POSIX resource manager, synchronous message passing, `SCHED_FIFO` scheduling and `ClockCycles()` timing. It measures its own sample-to-trip latency with `ClockCycles()` while four CPU-hog threads saturate the core.
 
-**What the latency number covers.** The relay receives frequency, voltage and RoCoF already computed and compares them with thresholds, so the figure is the trip decision latency: from a telemetry sample arriving to the breaker command. It does not include the time a real relay needs to measure frequency and RoCoF (filtering, zero-crossing or PLL windows) and it does not include breaker mechanical time. In the measured QEMU/TCG runs the median trip took under 1 ms and `SCHED_FIFO` bounded the worst case. See the measured results section for the numbers and their limits. This is a hackathon prototype and not an IEEE 1547 implementation.
+**What the latency number covers.** The relay receives frequency, voltage and RoCoF already computed and compares them with thresholds, so the figure is the trip decision latency: from a telemetry sample arriving to the breaker command. It does not include the time a real relay needs to measure frequency and RoCoF (filtering, zero-crossing or PLL windows) and it does not include breaker mechanical time. In the measured QEMU runs (the accelerator was not recorded) the median trip took under 1 ms, while single frames were much slower, up to about 29.9 ms in the contention benchmark. See the measured results section for the numbers and their limits. This is a hackathon prototype and not an IEEE 1547 implementation.
 
 > **QNX Global Hackathon 2026.** Primary category: **Robotics & Medical** (timing- and safety-critical real-time systems). Bonus tracks: **Best Use of QNX-Specific Technologies** and **Best Codelab / Tutorial** ([`CODELAB.md`](CODELAB.md)).
 
@@ -302,7 +302,7 @@ Measured on the QNX OS 8.0 x86_64 QEMU target with `ClockCycles()`. The figures 
 
 <!-- bench:meta -->_Captured 2026-12-13 14:32 Pakistan Standard Time with `scripts/run_benchmarks.py` · one blackout trip per run · per-frame figures from 680, 1420, 3340 samples · target: `QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`_
 
-### Scheduling comparison under CPU contention (QEMU TCG, 20 interleaved runs each)
+### Scheduling comparison under CPU contention (QEMU, accelerator recorded as TCG, 20 interleaved runs each)
 
 | Relay scheduling | Trip, median (µs) | Trip, worst of 20 (µs) | Decision path, median (µs) | Largest frame latency per run, median / worst (µs) | Frames per run |
 |---|---:|---:|---:|---:|---:|
@@ -312,7 +312,7 @@ Measured on the QNX OS 8.0 x86_64 QEMU target with `ClockCycles()`. The figures 
 - Four SCHED_OTHER busy-loop hogs at priority 10 and the injector (SCHED_FIFO 20) share CPU 0 with the relay (`-c 0`, `--cpu 0`, `--hog-prio 10`, `--sim-prio 20`). The two relay configurations alternate run by run, so host drift affects both equally.
 - Each run is one blackout trip. Trip and decision are medians over 20 runs. "Worst of 20" is the maximum and not a p99.
 - "Largest frame latency" is the largest sample-to-reply latency the relay recorded in that run. Under SCHED_OTHER every run put its p99.9 above the 10 ms histogram bucket, so only the maximum is quoted. SCHED_FIFO also reached 29.9 ms in its worst run. The cause is not yet determined.
-- The injector is synchronous, so the achieved frame rate depends on how fast the relay replies. It was about 450 frames per second with SCHED_FIFO and about 40 with SCHED_OTHER in this batch, not the nominal 1000.
+- The injector is synchronous, so the achieved frame rate depends on how fast the relay replies. Over the 20 runs it recorded 45,620 frame samples with SCHED_FIFO and 4,280 with SCHED_OTHER, so the injector was slowed far more under SCHED_OTHER. The achieved rate was not measured separately and is below the nominal 1000 per second.
 - The typical trip is only slightly faster under SCHED_FIFO. The difference is in the worst case.
 - The rows in the first table were captured earlier without recording the accelerator. Absolute values vary between sessions, so compare rows only within one table.
 
@@ -325,11 +325,11 @@ Measured on the QNX OS 8.0 x86_64 QEMU target with `ClockCycles()`. The figures 
 
 These are the limits of what the numbers in this repository show.
 
-- **Emulated timing.** All measured results come from QNX OS 8.0 running in QEMU with TCG (software emulation) on a Windows 11 host. WHPX acceleration did not start on the test machine. The first results table was captured earlier and its accelerator was not recorded. Absolute latencies vary between sessions on the same machine, so rows are only comparable inside one table. Real hardware numbers would differ.
+- **Emulated timing.** All measured results come from QNX OS 8.0 running in QEMU on a Windows 11 host. The first results table was captured earlier and its accelerator was not recorded. The contention benchmark output records the accelerator as TCG; that is a label passed to the script with `--accel`, not something detected by QEMU. No claim is made about WHPX. Absolute latencies vary between sessions on the same machine, so rows are only comparable inside one table. Real hardware numbers would differ.
 - **What the latency covers.** The relay receives frequency, voltage and RoCoF already computed, so "trip latency" is the time from a telemetry frame arriving to the breaker decision. It excludes measurement time (no PLL, no zero-crossing detector, no filtering window) and breaker mechanical time.
-- **Sampling rate.** The injector is nominally 1 kHz and sends synchronously. In the contention benchmark it delivered roughly 450 frames per second with the relay at SCHED_FIFO and roughly 40 per second at SCHED_OTHER. There is no ADC or real measurement front end.
+- **Sampling rate.** The injector is nominally 1 kHz and sends synchronously. In the contention benchmark the 20 runs recorded 45,620 frame samples with the relay at SCHED_FIFO and 4,280 at SCHED_OTHER; the achieved rate was not measured separately. There is no ADC or real measurement front end.
 - **Sample sizes.** Each run produces one trip. The trip columns are a median and a worst case over 20 runs, not percentiles. The latency histogram has coarse buckets, and under SCHED_OTHER it overflows its top bucket (10 ms), so only maxima are quoted there.
-- **SCHED_FIFO is bounded, not perfect.** In the benchmark the largest single frame latency under SCHED_FIFO was 29.9 ms in the worst run. The cause has not been identified. One suspect is the host pausing the emulated machine, but that has not been tested.
+- **Worst-case frames.** In the benchmark the largest single frame latency under SCHED_FIFO was 29.9 ms in the worst run. The cause has not been identified. One suspect is the host pausing the emulated machine, but that has not been tested.
 - **One contention scenario.** The comparison uses four busy-loop threads at priority 10 pinned to the relay's core. Other loads, other core counts and other priorities were not measured.
 - **Modelled values.** In browser-simulator mode every latency and electrical value is produced by a model in JavaScript and labelled as modelled. The guided demo is a fixed script and not an AI.
 - **Not a certified relay.** The protection elements follow the structure of IEEE 1547-2018 with shortened clearing times and 50 Hz / 230 V settings. This is not an IEEE 1547 implementation and has not been tested against its requirements. It must not be used to protect real equipment.
