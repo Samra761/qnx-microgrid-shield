@@ -1052,7 +1052,7 @@ const DEMO_STAGES = [
     text: (c) => (c.d.trip_count
       ? `The relay opens the grid breaker in <b>${fmtUs(c.d.last_trip_us)}</b> (${c.sim ? 'simulated' : 'measured'}), ${c.d.last_trip_us < c.budget ? 'inside' : 'over'} the ${c.budget} µs hardware target${c.sim ? '' : ' (QEMU emulation runs slower than that target; see Limitations)'}. Real-time priority keeps it ahead of the busy cores.`
       : 'Blackout. The relay decides…'),
-    chips: (c) => [chipTrip(c), ['Response 99.9 %', fmtP(c.p999), c.p999 !== null && c.p999 <= c.budget ? 'ok' : 'bad'], ['Without priority', 'ms-scale spikes', 'bad'], chipSrc(c)],
+    chips: (c) => [chipTrip(c), [c.sim ? 'Response 99.9 % (sim)' : 'Response 99.9 % (measured)', fmtP(c.p999), c.p999 !== null && c.p999 <= c.budget ? 'ok' : 'bad'], ['Without priority', 'ms-scale spikes', 'bad'], chipSrc(c)],
     cues: [{ at: 0, run: () => { if (twin) twin.flyTo('pcc', 0.9); press('[data-scn="3"]'); } },
       { at: 1.0, run: say('Blackout. The relay trips the grid breaker with every core busy. In the QEMU benchmark, real-time priority kept the slowest waits much shorter.') }] },
   { t0: 19, t1: 24, label: 'Hospital on', tone: 'good',
@@ -1284,6 +1284,9 @@ function renderFacts(d) {
   const counts = histCounts(); const edges = d.lat_hist_edges_us || LAT_EDGES_US;
   const p = histPercentile(edges, counts, 0.999);
   $('#hf-p999').textContent = fmtP(p);
+  const pf = $('#hf-p999').parentElement;
+  pf.querySelector('.fact-k').textContent = sim ? 'Response time, 99.9% (modelled)' : 'Response time, 99.9% (measured)';
+  pf.querySelector('small').textContent = sim ? 'simulation value; live QEMU runs are slower (see Limitations)' : 'measured on the QNX target; coarse histogram bucket, not the 20 µs design target';
   const lost = d.critical_load === 'SHED'; const open = d.pcc_breaker !== 'CLOSED';
   const h = $('#hf-hosp'); h.textContent = lost ? 'LOST' : 'POWERED'; h.className = `mono ${lost ? 'bad' : 'ok'}`;
   $('#hf-hosp-note').textContent = lost ? 'critical load dropped' : open ? 'on solar + battery' : 'on the utility grid';
@@ -1302,7 +1305,7 @@ function renderHow(d, flow) {
   const html = [
     () => chip('Grid', `${fmt(d.frequency_hz, 2)} Hz · ${fmt(d.voltage_v, 0)} V`) + chip('Hospital', `${fmt(flow.load.p, 0)} kW`, 'ok'),
     () => chip('Grid', `${fmt(d.frequency_hz, 2)} Hz`, d.protection === 'NORMAL' ? '' : 'warn') + chip('Busy cores', c.cpu !== null ? `${c.cpu} %` : `${d.cpu_hogs || 0} hogs`, d.cpu_hogs ? 'warn' : ''),
-    () => chip('Decision time', d.trip_count ? fmtUs(d.last_trip_us) : '—', d.trip_count ? (d.last_trip_us < c.budget ? 'ok' : 'bad') : '') + chip('Response 99.9 %', fmtP(c.p999), 'ok') + chip('Source', d.simulated ? 'Simulated' : 'Live QNX', d.simulated ? 'warn' : 'ok'),
+    () => chip('Decision time', d.trip_count ? fmtUs(d.last_trip_us) : '—', d.trip_count ? (d.last_trip_us < c.budget ? 'ok' : 'bad') : '') + chip(d.simulated ? 'Response 99.9 % (sim)' : 'Response 99.9 % (measured)', fmtP(c.p999), 'ok') + chip('Source', d.simulated ? 'Simulated' : 'Live QNX', d.simulated ? 'warn' : 'ok'),
     () => chip('Hospital', d.critical_load === 'SHED' ? 'LOST' : 'POWERED', d.critical_load === 'SHED' ? 'bad' : 'ok') + chip('Island', open ? `${fmt(d.bus_v_v, 0)} V · ${fmt(d.bus_f_hz, 2)} Hz` : 'not yet') + chip('EV chargers', d.ev_load === 'SHED' ? 'paused' : 'on', d.ev_load === 'SHED' ? 'warn' : ''),
     () => chip('Phase gap', `${fmtSigned(d.dtheta_deg, 1)}°`, Math.abs(d.dtheta_deg) < S().sync_dtheta_deg ? 'ok' : 'warn') + chip('Grid breaker', open ? 'OPEN' : 'CLOSED', open ? 'warn' : 'ok'),
   ][i];
