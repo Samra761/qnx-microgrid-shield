@@ -336,7 +336,7 @@ body.demo-on .synchro-hud { display: grid; position: fixed; z-index: 14; right: 
 /* One scroll = the next full screen. Tall sections (dashboard) scroll inside, then snap on. */
 html { scroll-snap-type: y mandatory; scroll-padding-top: 0; }
 html.demo-lock, body.demo-on { scroll-snap-type: none; }
-#overview, .step, #explore, #dashboard, #dash-data, #proof, #results, #faq { scroll-snap-align: start; scroll-snap-stop: always; }
+#overview, .step, #explore, #dashboard, #dash-data, #proof, #results, #limitations, #faq { scroll-snap-align: start; scroll-snap-stop: always; }
 .foot { scroll-snap-align: end; }
 .proof, .results, .faq { min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
 .proof > .sec-inner, .results > .sec-inner, .faq > .sec-inner { width: 100%; }

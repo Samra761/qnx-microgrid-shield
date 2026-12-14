@@ -1160,7 +1160,7 @@ $('#cta-demo').addEventListener('click', () => { if (!demo.running) demo.start()
 // ---------------------------------------------------------------------------
 // zone: which section owns the screen. overview/how → scripted camera; explore/dashboard
 // → visitor controls the camera; proof/results/faq → solid sections, rendering paused.
-const SECTIONS = ['overview', 'how', 'explore', 'dashboard', 'dash-data', 'proof', 'results', 'faq', 'limitations'];
+const SECTIONS = ['overview', 'how', 'explore', 'dashboard', 'dash-data', 'proof', 'results', 'limitations', 'faq'];
 const smoother = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 function zoneNow() {
   const mid = window.innerHeight * 0.5;
@@ -1227,7 +1227,7 @@ function pageTick(dt, now, force = false) {
     document.body.classList.toggle('twin-live', live);
     if (twin) {
       twin.setControlsEnabled(interactive);
-      twin.setPaused(z === 'dash-data' || z === 'proof' || z === 'results' || z === 'faq');
+      twin.setPaused(z === 'dash-data' || z === 'proof' || z === 'results' || z === 'limitations' || z === 'faq');
       twin.setHologram(0);
       if (!interactive) closeInspector();
       if (interactive && prev !== 'explore' && prev !== 'dashboard') setCamera(page.cam || 'overview');
@@ -1369,7 +1369,7 @@ window.addEventListener('resize', debounce(drawHist, 150));
 // spill under the bar or make the screen taller than the viewport.
 function fitScreens() {
   if (window.innerWidth < 1061) { $$('.fit-inner').forEach((el) => { el.style.zoom = ''; }); return; }
-  for (const id of ['proof', 'results', 'faq']) {
+  for (const id of ['proof', 'results', 'limitations', 'faq']) {
     const sec = document.getElementById(id); const inner = sec.querySelector('.sec-inner');
     inner.classList.add('fit-inner');
     inner.style.zoom = '';
@@ -1386,7 +1386,7 @@ $$('.faq details').forEach((d) => d.addEventListener('toggle', fitScreens));
 fitScreens();
 
 // Slide-style paging: one wheel flick = one full screen (touch and keys use CSS scroll-snap)
-const SNAP_SEL = '#overview, .step, #explore, #dashboard, #dash-data, #proof, #results, #faq';
+const SNAP_SEL = '#overview, .step, #explore, #dashboard, #dash-data, #proof, #results, #limitations, #faq';
 const pager = { lockUntil: 0, acc: 0, accAt: 0 };
 function canScrollInside(el, dy) {
   for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
