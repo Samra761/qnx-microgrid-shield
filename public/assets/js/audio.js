@@ -336,7 +336,7 @@ export class Narrator {
     this.synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
     this.on = false;
     this.voice = null;
-    this.rate = 0.96;             // measured, confident cadence: never rushed
+    this.rate = 1.15;             // measured, confident cadence: never rushed
     this.pitch = 0.92;            // a little chest resonance without sounding artificial
     this.preferred = '';          // voice name picked by the visitor (Controls drawer)
     this.queue = [];

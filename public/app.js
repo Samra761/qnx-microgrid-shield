@@ -1041,25 +1041,25 @@ const DEMO_STAGES = [
     text: () => 'The hospital, EV chargers, solar and battery all run on the <b>utility grid</b>. The QNX relay checks it every millisecond.',
     chips: (c) => [chipF(c), ['Relay', `${c.d.relay_policy || 'SCHED_FIFO'} ${c.d.relay_priority ?? 30}`, 'ok'], chipSrc(c)],
     cues: [{ at: 0, run: () => { demoReset(); setCamera('lowOrbit'); } },
-      { at: 0.3, run: say('This hospital runs on the utility grid. A Q N X relay checks the grid every millisecond.') },
+      { at: 0.3, run: say('The hospital runs on the utility grid. A Q N X relay watches it every millisecond.') },
       { at: 1.8, run: focusTag('pcc') }] },
   { t0: 5, t1: 11, label: 'Grid fails', tone: 'warning',
     text: (c) => `The grid starts to fail: <b>${fmt(c.d.frequency_hz, 2)} Hz</b>, ${fmt(c.d.voltage_v, 0)} V. Every CPU core is busy at the same time${c.cpu !== null ? ` (${c.cpu} %)` : ''}.`,
     chips: (c) => [chipF(c), ['CPU load', c.cpu !== null ? `${c.cpu} %` : `${c.d.cpu_hogs || 0} hogs`, 'warn'], ['Relay', c.d.protection || '—', c.d.protection === 'WARNING' ? 'warn' : '']],
     cues: [{ at: 0, run: () => setHogs(true) }, { at: 0.4, run: () => press('[data-scn="2"]') }, { at: 0.7, run: camera('der') },
-      { at: 1.0, run: say((c) => `The grid starts to fail, and every C P U core is busy. The relay raises an alarm at ${fmt(c.d.frequency_hz, 1)} hertz.`) }] },
+      { at: 1.0, run: say('The grid starts to fail, and every C P U core is busy. The relay raises an alarm.') }] },
   { t0: 11, t1: 19, label: 'Relay trips', tone: 'critical',
     text: (c) => (c.d.trip_count
       ? `The relay opens the grid breaker in <b>${fmtUs(c.d.last_trip_us)}</b> (${c.sim ? 'simulated' : 'measured'}), ${c.d.last_trip_us < c.budget ? 'inside' : 'over'} the ${c.budget} µs hardware target${c.sim ? '' : ' (QEMU emulation runs slower than that target; see Limitations)'}. Real-time priority keeps it ahead of the busy cores.`
       : 'Blackout. The relay decides…'),
     chips: (c) => [chipTrip(c), ['Response 99.9 %', fmtP(c.p999), c.p999 !== null && c.p999 <= c.budget ? 'ok' : 'bad'], ['Without priority', 'ms-scale spikes', 'bad'], chipSrc(c)],
     cues: [{ at: 0, run: () => { if (twin) twin.flyTo('pcc', 0.9); press('[data-scn="3"]'); } },
-      { at: 1.0, run: say((c) => `Blackout. The relay decides to trip${c.d.trip_count ? ` after ${c.sim === false ? 'a measured' : 'a simulated'} ${fmt(c.d.last_trip_us, 1)} microseconds` : ' almost immediately'} with every core busy. In the QEMU benchmark, real-time priority kept the slowest waits much shorter. Without it, they stretched to many milliseconds.`) }] },
+      { at: 1.0, run: say('Blackout. The relay trips the grid breaker with every core busy. In the QEMU benchmark, real-time priority kept the slowest waits much shorter.') }] },
   { t0: 19, t1: 24, label: 'Hospital on', tone: 'good',
     text: (c) => `Solar and battery now run the hospital on their own: <b>${fmt(c.d.bus_v_v, 1)} V · ${fmt(c.d.bus_f_hz, 2)} Hz</b>. The EV chargers are paused to save power.`,
     chips: (c) => [chipBus(c), ['Hospital', c.d.critical_load === 'SHED' ? 'LOST' : 'POWERED', c.d.critical_load === 'SHED' ? 'bad' : 'ok'], ['EV chargers', c.d.ev_load === 'SHED' ? 'paused' : 'on', c.d.ev_load === 'SHED' ? 'warn' : '']],
     cues: [{ at: 0, run: camera('hospital') }, { at: 0.2, run: focusTag('hospital') },
-      { at: 0.4, run: say('The hospital stays powered from solar and battery. The E V chargers pause to save energy.') },
+      { at: 0.4, run: say('The hospital stays powered from solar and battery. The E V chargers pause.') },
       { at: 3.2, run: camera('overview') }] },
   { t0: 24, t1: 30, label: 'Safe reconnect', tone: 'sync',
     text: (c) => (c.d.pcc_breaker === 'CLOSED' && c.d.reclose_count
@@ -1075,8 +1075,8 @@ const DEMO_STAGES = [
         await press('[data-scn="1"]');                              // grid restored
         await press('#sync-panel [data-act="sync_reclose"]');       // wait for phase match
       } },
-      { at: 0.9, run: say((c) => `When the grid returns, an unsafe reconnect is blocked${c.lockout ? ` at ${Math.round(Math.abs(c.lockout.dtheta))} degrees` : ''}.`) },
-      { at: 2.6, run: say('The relay waits until both sides are in step, then reconnects safely. Built on Q N X.') },
+      { at: 0.9, run: say('When the grid returns, an unsafe reconnect is blocked.') },
+      { at: 2.6, run: say('The relay waits until both sides are in step, then reconnects safely.') },
       { at: 5.2, run: camera('overview') }] },
 ];
 
