@@ -378,17 +378,40 @@
 </section>
 
 <!-- 7 · FAQ -->
-<section class="sec faq" id="limitations" aria-labelledby="limits-title">
+<section class="sec faq limits" id="limitations" aria-labelledby="limits-title">
   <div class="sec-inner narrow">
     <p class="eyebrow">Limitations</p>
     <h2 id="limits-title">What this does and does not show</h2>
-<ul class="small">
-<li><b>Emulated, not bare metal.</b> Live timings come from QEMU x86_64 virtualization on a Windows host. Median sample-to-trip latency was 539 µs idle, 761 µs with 4 CPU hogs, and 660 µs with the hogs pinned to CPU 0. Single frames can be much slower: several ms in these runs, and up to about 30 ms in the README contention benchmark. Real hardware will differ.</li>
-<li><b>The 20 µs figure is a design target</b> for dedicated real-time hardware. It has not been measured here, so live samples counted as over budget are expected in emulation.</li>
-<li><b>Telemetry is simulated.</b> Frames are pre-computed and sent at a nominal 1 kHz. There is no ADC or real measurement front end.</li>
-<li><b>Modelled vs measured.</b> Simulation mode and the priority comparison chart are modelled. Badges on the page show which figures are simulated and which are measured on the QNX target.</li>
-<li><b>Not a certified relay.</b> The protection logic follows the structure of IEEE 1547 with shortened clearing times. It is a research and education prototype and must not be used on real equipment.</li>
-</ul>
+    <div class="lim-grid">
+      <article class="lim-card">
+        <header><h3>Emulated, not bare metal</h3><span class="tag">Measured in QEMU</span></header>
+        <p>Live timings come from QEMU x86_64 virtualization on a Windows host. Single frames can be much slower than the median: several ms in these runs, and up to about 30 ms in the README contention benchmark. Real hardware will differ.</p>
+      </article>
+      <article class="lim-card">
+        <header><h3>20 &micro;s is a design target</h3><span class="tag">Not measured</span></header>
+        <p>It is a goal for dedicated real-time hardware. It has not been measured here, so live samples counted as over budget are expected in emulation.</p>
+      </article>
+      <article class="lim-card">
+        <header><h3>Telemetry is simulated</h3><span class="tag">Pre-computed</span></header>
+        <p>Frames are pre-computed and sent at a nominal 1 kHz. There is no ADC and no PLL or zero-crossing detection.</p>
+      </article>
+      <article class="lim-card">
+        <header><h3>Modelled vs measured</h3><span class="tag">Badges on the page</span></header>
+        <p>Simulation mode and the priority comparison chart are modelled. Badges show which figures are simulated and which are measured on the QNX target.</p>
+      </article>
+      <article class="lim-card">
+        <header><h3>Not a certified relay</h3><span class="tag">Prototype</span></header>
+        <p>The protection logic follows the structure of IEEE 1547 with shortened clearing times. It is a research and education prototype and must not be used on real equipment.</p>
+      </article>
+      <article class="lim-card lim-chart" aria-label="Measured median latency against the 20 microsecond design target">
+        <header><h3>Median sample-to-trip latency</h3><span class="tag live">Measured</span></header>
+        <p class="lim-sub">QEMU x86_64, Windows host. One linear scale, 0 to 800 &micro;s.</p>
+        <div class="lim-bar a"><span>Idle</span><i></i><b>539 &micro;s</b></div>
+        <div class="lim-bar b"><span>4 hogs, pinned to CPU 0</span><i></i><b>660 &micro;s</b></div>
+        <div class="lim-bar c"><span>4 hogs, floating</span><i></i><b>761 &micro;s</b></div>
+        <div class="lim-bar t"><span>Design target (not measured)</span><i></i><b>20 &micro;s</b></div>
+      </article>
+    </div>
   </div>
 </section>
 <section class="sec faq" id="faq" aria-labelledby="faq-title">

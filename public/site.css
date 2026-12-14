@@ -579,3 +579,25 @@ body.data-stale .dash-view, body.data-stale .p-charts, body.data-stale #dash-syn
 .fit-inner { transform-origin: top center; }
 .kv.rec th, .kv.rec td { font-size: 12.5px; padding: 6px 8px; }
 .kv.rec tr:first-child th, .kv.rec tr:first-child td { color: var(--text-3); font-weight: 500; }
+
+/* limitations slide */
+.faq.limits { padding-bottom: 26px; }
+.lim-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.lim-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+.lim-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.lim-card h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text); }
+.lim-card .tag { font-size: 11px; padding: 2px 8px; }
+.lim-card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.lim-chart { border-color: rgba(0, 240, 255, .28); }
+.lim-chart .lim-sub { font-size: 12px; color: var(--text-3); }
+.lim-bar { display: grid; grid-template-columns: 108px minmax(0, 1fr) 54px; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--text-2); }
+.lim-bar i { position: relative; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.lim-bar i::after { content: ""; position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--cyan); }
+.lim-bar b { text-align: right; font-size: 12.5px; color: var(--text); }
+.lim-bar.a i::after { width: 67.4%; }
+.lim-bar.b i::after { width: 82.5%; }
+.lim-bar.c i::after { width: 95.1%; }
+.lim-bar.t i::after { width: 2.5%; background: var(--violet); }
+.lim-bar.t b { color: #c4b5fd; }
+@media (max-width: 1060px) { .lim-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { .lim-grid { grid-template-columns: 1fr; } }
