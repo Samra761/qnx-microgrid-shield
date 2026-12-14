@@ -1054,7 +1054,7 @@ const DEMO_STAGES = [
       : 'Blackout. The relay decides…'),
     chips: (c) => [chipTrip(c), ['Response 99.9 %', fmtP(c.p999), c.p999 !== null && c.p999 <= c.budget ? 'ok' : 'bad'], ['Without priority', 'ms-scale spikes', 'bad'], chipSrc(c)],
     cues: [{ at: 0, run: () => { if (twin) twin.flyTo('pcc', 0.9); press('[data-scn="3"]'); } },
-      { at: 1.0, run: say((c) => `Blackout. The relay decides to trip${c.d.trip_count ? ` after ${fmt(c.d.last_trip_us, 1)} microseconds` : ' almost immediately'} with every core busy. Real-time priority keeps the slowest waits much shorter. Without it, the wait can stretch to many milliseconds.`) }] },
+      { at: 1.0, run: say((c) => `Blackout. The relay decides to trip${c.d.trip_count ? ` after ${c.sim === false ? 'a measured' : 'a simulated'} ${fmt(c.d.last_trip_us, 1)} microseconds` : ' almost immediately'} with every core busy. In the QEMU benchmark, real-time priority kept the slowest waits much shorter. Without it, they stretched to many milliseconds.`) }] },
   { t0: 19, t1: 24, label: 'Hospital on', tone: 'good',
     text: (c) => `Solar and battery now run the hospital on their own: <b>${fmt(c.d.bus_v_v, 1)} V · ${fmt(c.d.bus_f_hz, 2)} Hz</b>. The EV chargers are paused to save power.`,
     chips: (c) => [chipBus(c), ['Hospital', c.d.critical_load === 'SHED' ? 'LOST' : 'POWERED', c.d.critical_load === 'SHED' ? 'bad' : 'ok'], ['EV chargers', c.d.ev_load === 'SHED' ? 'paused' : 'on', c.d.ev_load === 'SHED' ? 'warn' : '']],
