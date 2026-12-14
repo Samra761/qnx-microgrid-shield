@@ -1484,11 +1484,12 @@ $$('[data-proof-src]').forEach((b) => b.addEventListener('click', () => {
   setTimeout(renderProof, 1800);
 }));
 function renderProofLive() {
-  const d = app.d || {};
-  const live = app.source === 'live';
+  const wait = app.source === 'live' && dataState() !== 'live';
+  const d = wait ? {} : (app.d || {});
+  const live = app.source === 'live' && !wait;
   const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
   $('#proof-live').innerHTML = `<table class="kv">
-    ${row('Data source', live ? '<span class="ok">Live · /dev/microgrid over SSH</span>' : '<span class="warn">Simulation (no QNX kernel)</span>')}
+    ${row('Data source', wait ? '<span class="warn">Waiting for the live bridge (no data yet)</span>' : live ? '<span class="ok">Live · /dev/microgrid over SSH</span>' : '<span class="warn">Simulation (no QNX kernel)</span>')}
     ${row('Relay scheduling', `${escapeHtml(d.relay_policy || '—')} priority ${d.relay_priority ?? '—'}`)}
     ${row('Frames received', (d.frames_rx ?? 0).toLocaleString())}
     ${row('Last trip', d.trip_count ? `${fmtUs(d.last_trip_us)} ${live ? '(ClockCycles())' : '(simulated)'}` : 'no trip yet')}
